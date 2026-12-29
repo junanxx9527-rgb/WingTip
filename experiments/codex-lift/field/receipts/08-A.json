@@ -1,0 +1,30 @@
+{
+ "started": 1798430782.4358525,
+ "elapsed": 21.535,
+ "end": 1798430803.9705122,
+ "prompt_sha256": "a58bd5f8b443b3363e11e2a50c2eb7c76c4f719943294ee9dcd22ccd1b7e5518",
+ "model": "gpt-6.3-astra",
+ "effort": "medium",
+ "exit": 0,
+ "tools": [
+  [
+   "command_execution",
+   0
+  ],
+  [
+   "command_execution",
+   0
+  ]
+ ],
+ "usage": {
+  "input_tokens": 42448,
+  "cached_input_tokens": 19343,
+  "output_tokens": 151,
+  "reasoning_output_tokens": 0
+ },
+ "answer": "{\"policy\":\"D\",\"result\":[\"t03\",\"t42\",\"t45\",\"t46\"]}",
+ "thread": "run-b4a22c258dd3ed611ea8",
+ "status": "ok",
+ "job": "08-A",
+ "cli": "codex-cli 0.141.0"
+}

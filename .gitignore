@@ -1,0 +1,22 @@
+# Local credentials, user data and unsanitized research records
+.env
+.env.*
+!.env.example
+.wingtip/
+.codex/
+.private/
+*.sqlite
+*.sqlite-*
+*.db
+*.pem
+*.key
+
+# Rebuildable state
+node_modules/
+__pycache__/
+*.pyc
+*.tmp
+*.log
+desktop/Wingtip.next.exe
+experiments/codex-lift/*/worker.lock
+experiments/codex-lift/selftest/

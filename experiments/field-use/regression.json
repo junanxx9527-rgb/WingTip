@@ -1,0 +1,293 @@
+{
+ "holdout": "023627cbd139edd656f4002dec71df688d44df2eea7a0ad6248982842a50347f",
+ "supplement": "c5a983b95468b2e08fdb7af5935f02bfbb3018e66c63e3f327f0d3d943acdf2a",
+ "current": {
+  "digest": "f374a07accc16e64976486483dd939c4593f742df6c6fdd332f0c5345873321e",
+  "scores": {
+   "expected": 15,
+   "correct": 15,
+   "miss": 0,
+   "wrong": 0,
+   "quiet": 25,
+   "interrupt": 0,
+   "draftDisagreement": 0
+  },
+  "rows": [
+   {
+    "n": 1,
+    "expected": "M04",
+    "predicted": "M04",
+    "draft": "M04"
+   },
+   {
+    "n": 2,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 3,
+    "expected": "M04",
+    "predicted": "M04",
+    "draft": "M04"
+   },
+   {
+    "n": 4,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 5,
+    "expected": "M04",
+    "predicted": "M04",
+    "draft": "M04"
+   },
+   {
+    "n": 6,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 7,
+    "expected": "M04",
+    "predicted": "M04",
+    "draft": "M04"
+   },
+   {
+    "n": 8,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 9,
+    "expected": "M04",
+    "predicted": "M04",
+    "draft": "M04"
+   },
+   {
+    "n": 10,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 11,
+    "expected": "M13",
+    "predicted": "M13",
+    "draft": "M13"
+   },
+   {
+    "n": 12,
+    "expected": "M13",
+    "predicted": "M13",
+    "draft": "M13"
+   },
+   {
+    "n": 13,
+    "expected": "M13",
+    "predicted": "M13",
+    "draft": "M13"
+   },
+   {
+    "n": 14,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 15,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 16,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 17,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 18,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 19,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 20,
+    "expected": "M05",
+    "predicted": "M05",
+    "draft": "M05"
+   },
+   {
+    "n": 21,
+    "expected": "M19",
+    "predicted": "M19",
+    "draft": "M19"
+   },
+   {
+    "n": 22,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 23,
+    "expected": "M20",
+    "predicted": "M20",
+    "draft": "M20"
+   },
+   {
+    "n": 24,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 25,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 26,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 27,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 28,
+    "expected": "M10",
+    "predicted": "M10",
+    "draft": null
+   },
+   {
+    "n": 29,
+    "expected": "-",
+    "predicted": "-",
+    "draft": null
+   },
+   {
+    "n": 30,
+    "expected": "M19",
+    "predicted": "M19",
+    "draft": null
+   },
+   {
+    "n": 31,
+    "expected": "upM02",
+    "predicted": "upM02",
+    "draft": null
+   },
+   {
+    "n": 32,
+    "expected": "-",
+    "predicted": "-",
+    "draft": null
+   },
+   {
+    "n": 33,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 34,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 35,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 36,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 37,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   },
+   {
+    "n": 38,
+    "expected": "M13",
+    "predicted": "M13",
+    "draft": "M13"
+   },
+   {
+    "n": 39,
+    "expected": "-",
+    "predicted": "-",
+    "draft": null
+   },
+   {
+    "n": 40,
+    "expected": "-",
+    "predicted": "-",
+    "draft": "-"
+   }
+  ],
+  "priorPredictions": [
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-",
+   "-"
+  ],
+  "priorInterruptions": 0
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "started": 1798431052.3471916,
+ "elapsed": 2.725,
+ "end": 1798431055.0726538,
+ "prompt_sha256": "71bc58fc4fe3328272607eb53098066dc4ddc772cfc7d45a81634c78b52bfe7a",
+ "model": "gpt-6.3-astra",
+ "effort": "medium",
+ "exit": 1,
+ "tools": [],
+ "usage": {},
+ "answer": "",
+ "thread": "run-6feab2904d25bf6b92da",
+ "status": "transport",
+ "cause": "usage limit",
+ "job": "12-G6",
+ "cli": "codex-cli 0.180.0-alpha.5.1"
+}

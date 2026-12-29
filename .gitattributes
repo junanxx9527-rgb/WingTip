@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.exe binary
+# Reproduction scripts hash the exact bytes of frozen inputs and receipts.
+experiments/codex-lift/** -text

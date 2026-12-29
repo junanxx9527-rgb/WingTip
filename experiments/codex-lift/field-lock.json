@@ -1,0 +1,15 @@
+{
+ "at": "2026-12-28T12:01:07.675411+08:00",
+ "cli": "codex-cli 0.141.0",
+ "hash": {
+  "client.py": "48598edd28e421fc76f6241b77746b2964898f73829670c0c18467ef56499c6a",
+  "worker.py": "a190a8353a3b2edd66ff436b8e5b52b7147fb9f91c64541feb86c6ca465275be",
+  "field_design.py": "205820dd296724e9fed2e596c3319ebe3ae48e2d693d249fa13ffd9c9a342fab",
+  "field_worker.py": "43d3dd91b7fc4ae03c62889d4915dcc2eea224ee000c5c3bca0b68222985e16b",
+  "field_freeze.py": "64f1deca0f7c3d1dcd511b3067cc90df28629f283044b54865f9f3778340e66e",
+  "score.py": "7ebd1c11a5edb59a5e83d24ca6e3a7cfecfa09e96b09e71c1f0f15c75da7ac83",
+  "field-protocol.md": "cb7064c7bad8ea870ca95cfb5fa3faf138e00d98d63a476bcf6d7d9c210ee96f",
+  "protocol.md": "a771baada7414fb11d548cb8f07a8121094e91481d1e9102d1c2e7626e73a0ab",
+  "field-frozen.json": "c5a983b95468b2e08fdb7af5935f02bfbb3018e66c63e3f327f0d3d943acdf2a"
+ }
+}

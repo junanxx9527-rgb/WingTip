@@ -1,0 +1,26 @@
+{
+ "started": 1798431019.4379098,
+ "elapsed": 34.063,
+ "end": 1798431053.5010076,
+ "prompt_sha256": "09d7ddddb641daf9af3949c9cf0e2aea322aed77a3c3665cbae3907e8a54902a",
+ "model": "gpt-6.3-astra",
+ "effort": "medium",
+ "exit": 1,
+ "tools": [
+  [
+   "command_execution",
+   0
+  ],
+  [
+   "command_execution",
+   0
+  ]
+ ],
+ "usage": {},
+ "answer": "",
+ "thread": "run-ec580334a11a3223a1a2",
+ "status": "transport",
+ "cause": "usage limit",
+ "job": "14-A",
+ "cli": "codex-cli 0.141.0"
+}

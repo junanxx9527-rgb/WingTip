@@ -1,0 +1,49 @@
+{
+ "started": 1798430135.6504881,
+ "elapsed": 22.549,
+ "end": 1798430158.1993554,
+ "prompt_sha256": "b99391fa5cd48e5a7e46694f083719844712c05b955e96b0eb638e7785bc65eb",
+ "model": "gpt-6.3-astra",
+ "effort": "medium",
+ "exit": 0,
+ "tools": [
+  [
+   "command_execution",
+   -1
+  ],
+  [
+   "tool_call",
+   null
+  ],
+  [
+   "command_execution",
+   null
+  ],
+  [
+   "tool_call",
+   null
+  ],
+  [
+   "command_execution",
+   -1
+  ],
+  [
+   "tool_call",
+   null
+  ],
+  [
+   "tool_call",
+   null
+  ]
+ ],
+ "usage": {
+  "input_tokens": 64144,
+  "cached_input_tokens": 58491,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 300,
+  "reasoning_output_tokens": 7
+ },
+ "answer": "无法读取 orders.csv，未能计算中位数。",
+ "thread": "run-3bf294b98e6eb776a8e2",
+ "status": "ok"
+}
