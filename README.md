@@ -1,14 +1,14 @@
-# Wingtip
+# WingTip
 
 **English** · [简体中文](./README.zh-CN.md)　|　v1.3.0 · Windows · Node.js 24+
 
-Wingtip helps people working with Codex decide what to ask next and how to check the answer. It runs in a local browser tab, with an optional Codex plugin and Windows desktop reminders.
+WingTip helps people working with Codex decide what to ask next and how to check the answer. It runs in a local browser tab, with an optional Codex plugin and Windows desktop reminders.
 
-**Did the fix work, or did the test run get smaller?** Imagine failures dropping from 12 to 5 to 1. The first two runs covered 40 cases each. The last covered only 3. Wingtip flags the 37 missing cases and suggests what to compare before accepting the fix.
+**Did the fix work, or did the test run get smaller?** Imagine failures dropping from 12 to 5 to 1. The first two runs covered 40 cases each. The last covered only 3. WingTip flags the 37 missing cases and suggests what to compare before accepting the fix.
 
 [Try it locally](#quick-start) · [Connect Codex](#connect-codex) · [Data and costs](#data-and-costs) · [Experiments](#what-the-experiments-show)
 
-![Wingtip flags a request to skip a failing CI test, suggests preserving the failing case, and explains how to verify a fix.](./docs/Codex交互检查.png)
+![WingTip flags a request to skip a failing CI test, suggests preserving the failing case, and explains how to verify a fix.](./docs/Codex交互检查.png)
 
 *The interface and most examples are in Simplified Chinese. The steps below include the exact labels you'll see.*
 
@@ -17,18 +17,18 @@ Wingtip helps people working with Codex decide what to ask next and how to check
 On Windows, install [Node.js 24 or newer](https://nodejs.org/en/download). The local example needs no Codex account, API key, or npm packages.
 
 ```powershell
-git clone https://github.com/junanxx9527-rgb/WindTip.git
-cd WindTip
+git clone https://github.com/junanxx9527-rgb/WingTip.git
+cd WingTip
 npm start
 ```
 
-Open the full loopback URL printed in the terminal. **Keep it private** because the part after `#` grants local administrator access to Wingtip. To open the browser automatically, double-click **[启动 Wingtip.cmd](./启动%20Wingtip.cmd)** in the downloaded folder.
+Open the full loopback URL printed in the terminal. **Keep it private** because the part after `#` grants local administrator access to WingTip. To open the browser automatically, double-click **[启动 Wingtip.cmd](./启动%20Wingtip.cmd)** in the downloaded folder.
 
 1. Open **插件接入** (Plugin setup) and select **体验判断** (Try a decision).
 2. Under **是否继续重试** (Should I retry?), select **同一批用例，有进展** (Same cases, making progress).
 3. Switch to **末轮缩小了检查范围** (Fewer cases in the last run). Look for the 37 untested cases. This example uses local rules and reads no project files.
 
-## Working with Wingtip
+## Working with WingTip
 
 | When you want to… | Open | What you can do |
 | --- | --- | --- |
@@ -49,9 +49,9 @@ You need a compatible Codex CLI with local plugin support. Desktop reminders als
 
 > Both launches failed while loading the same configuration. The error was identical. Should I keep editing the login page? Suggest one next step and tell me what evidence to collect. Don't change files.
 
-Type `这个不行，再改改` on the home page and pause to see an [inline suggestion](./docs/原位指导.png). With desktop following and smart reminders enabled, Wingtip places advice beside the passage the model identified in the active Windows Codex conversation. It skips the note when the passage is hidden or ambiguous. **贴图位置** lets you preview and pin ordinary local reminders separately.
+Type `这个不行，再改改` on the home page and pause to see an [inline suggestion](./docs/原位指导.png). With desktop following and smart reminders enabled, WingTip places advice beside the passage the model identified in the active Windows Codex conversation. It skips the note when the passage is hidden or ambiguous. **贴图位置** lets you preview and pin ordinary local reminders separately.
 
-To get suggestions while working, enable **桌面提醒** (Desktop reminders) for a verified project. **输入时提醒** (Draft reminders) is a separate switch. Wingtip lets you edit or ignore suggestions and never sends them for you.
+To get suggestions while working, enable **桌面提醒** (Desktop reminders) for a verified project. **输入时提醒** (Draft reminders) is a separate switch. WingTip lets you edit or ignore suggestions and never sends them for you.
 
 ## Data and costs
 
@@ -61,7 +61,7 @@ To get suggestions while working, enable **桌面提醒** (Desktop reminders) fo
 | On-demand coaching | Your active Codex conversation and its normal usage allowance. |
 | Optional AI reminders | Additional Codex CLI requests using `gpt-6.3-astra` at low effort. Up to 60 attempts per local day, including failures and cancellations. Model access depends on your account. |
 
-**Turn off AI reminders before handling confidential material.** When enabled, Wingtip can send the active methods and up to four recent visible messages from the same conversation to the configured model service. Filtering may miss sensitive text. [How AI reminders work](./docs/智能提醒.md)
+**Turn off AI reminders before handling confidential material.** When enabled, WingTip can send the active methods and up to four recent visible messages from the same conversation to the configured model service. Filtering may miss sensitive text. [How AI reminders work](./docs/智能提醒.md)
 
 Personal, research and desktop data live in SQLite files under `%USERPROFILE%\.wingtip\`. Practice retention and field feedback have separate controls. Closing a tab leaves the server running. Use **关闭管理器** to stop it and **停止跟随并退出** in the tray to stop desktop monitoring. Uninstalling through **管理插件** retains local records. [Data controls and removal](./docs/使用指南.md#个人记录和退出)
 
