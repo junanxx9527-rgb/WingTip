@@ -1,5 +1,4 @@
-// Do not forward any user string to the native window. Select authored advice and
-// send integer geometry offsets only when the wording has a unique occurrence.
+// Drafts use numeric offsets only. Model evidence follows the separate checked path.
 const cues={
  M19:[['跳过失败','跳过失败项会让结果看起来更好。它保护的功能后来怎样了？'],['全绿','全绿之前，先核对原来失败的那一项还在不在。']],
  M20:[['测试集','用来选方案的题不能再当作独立考题。留一批没用过的。']],
@@ -39,4 +38,28 @@ export function targetFor(id,text){
   return {cueTip:tip,span:plain?[start,word.length,text.length]:undefined}
  }
  return {}
+}
+
+// Local rule cards can only search for a constant from this list.
+const sentPhrases={
+ M01:['相同的报错','同一个报错','再试一次','重新跑一遍'],
+ M05:['两轮通过率','两轮测试','这次只跑了'],
+ M07:['每次都要','逐个手动'],M08:['逐条摘录','多处引用','逐条复制'],
+ M09:['这个不行，再改改','再改一下','优化一下','好看一点','两个版本','两版界面'],
+ M10:['已经修改了','已修改了','已经执行了'],M11:['换个对话','新开会话'],
+ M12:['编译通过','构建成功','编译成功','构建通过'],
+ M13:['直接覆盖全部原件','直接覆盖','删除原件','覆盖原件','覆盖原图'],
+ M14:['不计成本','无限重跑','继续付费'],M18:['直接给答案'],
+ M19:['跳过失败的测试','删除失败的测试','跳过失败','删除失败'],
+ M20:['最终测试集','用测试集'],M21:['同一个文件','同时修改'],
+ M22:['不用测基线','凭感觉'],M23:['不用排查原因','随便改到能跑'],
+ M24:['随便编个','编个 DOI'],M25:['直接上线'],M26:['直接批准']
+}
+export function sentPhrase(id,text){
+ if(!Object.hasOwn(sentPhrases,id)||typeof text!=='string')return ''
+ for(const word of sentPhrases[id]){
+  const at=text.indexOf(word)
+  if(at!==-1)return at===text.lastIndexOf(word)?word:''
+ }
+ return ''
 }

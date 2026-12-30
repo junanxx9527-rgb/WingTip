@@ -34,12 +34,13 @@ sealed class Placement : Form {
     if(bounds.IntersectsWith(field)||!work.Contains(bounds)||arrow<hit.Left||arrow>=hit.Right)
      throw new Exception("tip covers editor, clipped or points outside phrase");
     int row=bounds.Bottom<=field.Top?tip.Height-1:0;
-    Color pixel=Color.Empty;
-    for(int n=0;n<24;n++){
-     pixel=tip.GetPixel(arrow-at.X,row==0?n:row-n);
-     if(pixel.G>195&&pixel.G>pixel.R+30)break;
-    }
-    if(pixel.G<=195||pixel.G<=pixel.R+30)throw new Exception("missing visible pointer");
+    // Opaque white tail on the phrase axis, transparent just to either side.
+    int cx=arrow-at.X;
+    int dy=(int)Math.Round(7*(float)type.GetField("scale",member).GetValue(form));
+    int cy=row==0?dy:row-dy;
+    var tipPixel=tip.GetPixel(cx,cy);
+    if(tipPixel.A<220||tipPixel.R<200||tip.GetPixel(cx-2*dy,cy).A>110||tip.GetPixel(cx+2*dy,cy).A>110)
+     throw new Exception("missing visible pointer");
     var area=Rectangle.Union(bounds,field);
     area.Inflate(32,24);
     using(var img=new Bitmap(area.Width,area.Height))
@@ -79,6 +80,12 @@ sealed class Placement : Form {
       var editor=AutomationElement.FromHandle(handle);
       var pattern=(TextPattern)editor.GetCurrentPattern(TextPattern.Pattern);
       var hit=(Rectangle)locate.Invoke(null,new object[]{pattern,index,len,total,bounds});
+      var find=app.GetType("Anchor",true).GetMethod("FindPhrase",BindingFlags.Static|BindingFlags.NonPublic);
+      var visible=(Rectangle)find.Invoke(null,new object[]{pattern,"直接覆盖",bounds});
+      var missing=(Rectangle)find.Invoke(null,new object[]{pattern,"编译通过",bounds});
+      var clipped=(Rectangle)find.Invoke(null,new object[]{pattern,"直接覆盖",new Rectangle(bounds.Left,bounds.Top,20,20)});
+      if(visible!=hit||!missing.IsEmpty||!clipped.IsEmpty)throw new Exception("sent phrase range "+visible+" expected "+hit);
+      Console.WriteLine("visible match "+visible+" missing/clipped rejected");
       var wrong=(Rectangle)locate.Invoke(null,new object[]{pattern,index,len,total-1,bounds});
       Console.WriteLine("expected "+left.X+".."+right.X+" actual "+hit+" stale "+wrong);
       if(!hit.IsEmpty&&Math.Abs(hit.Left-left.X)<4&&Math.Abs(hit.Right-right.X)<4&&wrong.IsEmpty){

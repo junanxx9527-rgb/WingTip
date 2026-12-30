@@ -137,3 +137,12 @@ test('authored phrase suggestions only send unique geometry and never draft stri
  assert.deepEqual(assess({log:[]},'「这个不行，再改改」',10).span,[6,3,10])
  assert.equal(assess({log:[]},'保留颜色，只改标题字号，别整批直接覆盖原件。',10),undefined)
 })
+
+test('发送后只用预设短语，跳过重复匹配和未知文案',async()=>{
+ const {sentPhrase}=await import('../desktop/targets.mjs')
+ assert.equal(sentPhrase('M12','受限数据。编译通过，已解决。'),'编译通过')
+ assert.equal(sentPhrase('M13','直接覆盖全部原件。'),'直接覆盖全部原件')
+ assert.equal(sentPhrase('M12','编译通过，编译通过。'),'')
+ assert.equal(sentPhrase('M01','请联系张先生'),'')
+ assert.equal(sentPhrase('M09','优化一下优化一下'),'')
+})

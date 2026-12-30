@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Text;
 
-// Only geometry. Never ask UI Automation for the editor's value, title or selection text.
+// Drafts provide geometry only. Transcript matches verify a bounded excerpt. Never ask UI Automation for the editor's value, title or selection text.
 sealed class Anchor {
  public IntPtr Window;
  public Rectangle Editor, Caret, Frame, Work, Phrase;
@@ -78,7 +78,108 @@ sealed class Anchor {
   var r=Bounds(rects[0]);
   return r.Width>2&&r.Height>=5&&bounds.Contains(r)?r:Rectangle.Empty;
  }
- public static Anchor Get(bool geometry,int start=-1,int count=0,int total=0){
+ // Chromium can return the wrong range for a document-wide FindText. Search each
+ // transcript text node separately and validate only the candidate, never the editor.
+ internal static Rectangle FindPhrase(TextPattern pattern,string word,Rectangle frame){
+  if(String.IsNullOrEmpty(word))return Rectangle.Empty;
+  Rectangle line,tail;
+  return Match(pattern.DocumentRange,word,frame,out line,out tail);
+ }
+ static Rectangle Match(TextPatternRange span,string word,Rectangle clip,out Rectangle line,out Rectangle tail){
+  line=tail=Rectangle.Empty;
+  if(String.IsNullOrWhiteSpace(word)||word.Length<3||word.Length>65)return Rectangle.Empty;
+  var hit=span.FindText(word,false,false);
+  if(hit==null||hit.GetText(word.Length+1)!=word)return Rectangle.Empty;
+  var last=span.FindText(word,true,false);
+  if(last==null||!hit.Compare(last))return Rectangle.Empty;
+  var rects=hit.GetBoundingRectangles();
+  if(rects.Length<1||rects.Length>6)return Rectangle.Empty;
+  var union=Rectangle.Empty;
+  foreach(var part in rects){
+   var r=Bounds(part);
+   if(r.Width<1||r.Height<5||r.Height>130||!clip.Contains(r))return Rectangle.Empty;
+   if(line.IsEmpty||r.Top<line.Top||r.Top==line.Top&&r.Width>line.Width)line=r;
+   if(tail.IsEmpty||r.Bottom>tail.Bottom||r.Bottom==tail.Bottom&&r.Width>tail.Width)tail=r;
+   union=union.IsEmpty?r:Rectangle.Union(union,r);
+  }
+  return line.Width<5?Rectangle.Empty:union;
+ }
+ TextPattern messageDocument;
+ AutomationElement messageNode,transcript;
+ Rectangle messageLine,messageTail;
+ string marker,nearby;
+ static AutomationElementCollection Elements(AutomationElement parent,ControlType type,AutomationProperty property){
+  var cache=new CacheRequest();
+  cache.Add(property);cache.Add(AutomationElement.IsOffscreenProperty);
+  using(cache.Activate())return parent.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,type));
+ }
+ static AutomationElement Transcript(AutomationElement doc){
+  AutomationElement result=null;
+  foreach(AutomationElement group in Elements(doc,ControlType.Group,AutomationElement.ClassNameProperty)){
+   if(group.Cached.IsOffscreen||!group.Cached.ClassName.Contains("thread-scroll-container"))continue;
+   if(result!=null)return null;
+   result=group;
+  }
+  return result;
+ }
+ Rectangle Viewport(AutomationElement group){
+  var visible=Rectangle.Intersect(Frame,Bounds(group.Current.BoundingRectangle));
+  int limit=Frame.Bottom-60*Dpi/96;
+  if(!Editor.IsEmpty)limit=Math.Min(limit,Editor.Top);
+  if(!Caret.IsEmpty)limit=Math.Min(limit,Caret.Top-6*Dpi/96);
+  visible.Height=Math.Max(0,Math.Min(visible.Bottom,limit)-visible.Top);
+  return visible;
+ }
+ internal string Result="idle";
+ static bool HasContext(TextPatternRange span,string word,string context){
+  if(String.IsNullOrEmpty(context)||context==word)return true;
+  if(context.Length>81||!context.Contains(word))return false;
+  var hit=span.FindText(context,false,false);
+  return hit!=null&&hit.GetText(context.Length+1)==context;
+ }
+ internal void AttachMessage(string word,string context){
+  Result="inactive";
+  if(Window==IntPtr.Zero||String.IsNullOrWhiteSpace(word)||word.Length>65||!Current())return;
+  try{
+   Result="document";var root=AutomationElement.FromHandle(Window);
+   var doc=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document));
+   object raw;
+   if(doc==null||doc.Current.IsPassword||!doc.TryGetCurrentPattern(TextPattern.Pattern,out raw))return;
+   Result="transcript";var group=Transcript(doc);
+   if(group==null)return;
+   var view=Viewport(group);Result="text";
+   var pattern=(TextPattern)raw;
+   AutomationElement matched=null;
+   Rectangle found=Rectangle.Empty,best=Rectangle.Empty,lastLine=Rectangle.Empty;
+   int count=0;foreach(AutomationElement node in Elements(group,ControlType.Text,AutomationElement.BoundingRectangleProperty)){
+    var bounds=Bounds(node.Cached.BoundingRectangle);
+    if(node.Cached.IsOffscreen||!view.IntersectsWith(bounds))continue;
+    count++;var span=pattern.RangeFromChild(node);
+    if(span==null)continue;
+    Rectangle line,tail;
+    var clip=Rectangle.Intersect(Rectangle.Inflate(bounds,3,3),view);
+    var candidate=Match(span,word,clip,out line,out tail);
+    if(candidate.IsEmpty||!HasContext(span,word,context))continue;
+    if(matched!=null){Result="ambiguous";return;}
+    matched=node;found=candidate;best=line;lastLine=tail;
+   }
+   if(matched==null){Result="absent "+count+" "+view;return;}
+   if(!Current()){Result="changed";return;}
+   Result="matched";
+   messageDocument=pattern;messageNode=matched;transcript=group;marker=word;nearby=context;
+   messageLine=best;messageTail=lastLine;Phrase=found;Kind="message";
+  }catch(Exception e){Result+=" "+e.GetType().Name;}
+ }
+ internal bool MessageCurrent(){
+  try{
+   if(!Current()||messageNode==null||messageNode.Current.IsOffscreen||transcript.Current.IsOffscreen)return false;
+   Rectangle line,tail;
+   var clip=Rectangle.Intersect(Viewport(transcript),Rectangle.Inflate(Bounds(messageNode.Current.BoundingRectangle),3,3));
+   var span=messageDocument.RangeFromChild(messageNode);
+   return span!=null&&Match(span,marker,clip,out line,out tail)==Phrase&&line==messageLine&&tail==messageTail&&HasContext(span,marker,nearby);
+  }catch{return false;}
+ }
+ public static Anchor Get(bool geometry,int start=-1,int count=0,int total=0,bool needEditor=false){
   var a=new Anchor();a.Work=Screen.PrimaryScreen.WorkingArea;a.Frame=a.Work;
   var h=GetForegroundWindow();int pid;Box box;
   uint thread=GetWindowThreadProcessId(h,out pid);
@@ -90,7 +191,7 @@ sealed class Anchor {
   Gui info=new Gui();info.size=Marshal.SizeOf(info);
   if(GetGUIThreadInfo(thread,ref info)){
    var r=NativeCaret(info);
-   if(a.ValidCaret(r)){a.Caret=r;a.Kind="caret";if(start<0)return a;}
+   if(a.ValidCaret(r)){a.Caret=r;a.Kind="caret";if(start<0&&!needEditor)return a;}
   }
   try{
    if(GetForegroundWindow()!=h)return a;
@@ -138,12 +239,8 @@ sealed class Anchor {
   if(limit.Width<card.Width||limit.Height<card.Height)limit=Work;
   int mid=Frame.Left+Frame.Width/2;
   var anchor=!Phrase.IsEmpty?Phrase:!Caret.IsEmpty?Caret:!Editor.IsEmpty?Editor:new Rectangle(mid,Frame.Bottom-Math.Min(Frame.Height/3,155*Dpi/96),1,1);
-  int target=anchor.Left+anchor.Width/2;
-  if(Phrase.IsEmpty&&Caret.IsEmpty&&!Editor.IsEmpty)target=Editor.Left+Math.Min(card.Width/3,Editor.Width/2);
-  int x=Clamp(target-card.Width/3,limit.Left,limit.Right-card.Width);
-  if(Kind=="window")x=Clamp(mid-card.Width/2,limit.Left,limit.Right-card.Width);
-  int top=Editor.IsEmpty?anchor.Top:Math.Min(Editor.Top,anchor.Top);
-  int bottom=Editor.IsEmpty?anchor.Bottom:Math.Max(Editor.Bottom,anchor.Bottom);
+  int top=Editor.IsEmpty||Kind=="message"?anchor.Top:Math.Min(Editor.Top,anchor.Top);
+  int bottom=Editor.IsEmpty||Kind=="message"?anchor.Bottom:Math.Max(Editor.Bottom,anchor.Bottom);
   int y=top-card.Height-gap;
   if(y<limit.Top){
    if(bottom+gap+card.Height<=limit.Bottom){above=false;y=bottom+gap;}
@@ -151,7 +248,16 @@ sealed class Anchor {
    else{above=false;y=anchor.Bottom+gap;}
   }
   y=Clamp(y,Work.Top,Work.Bottom-card.Height);
-  if(Kind!="window")pointer=Clamp(target-x,3*gap,card.Width-3*gap);
+  var aim=Kind=="message"&&!messageLine.IsEmpty?(above?messageLine:messageTail):anchor;
+  int target=aim.Left+aim.Width/2;
+  if(Phrase.IsEmpty&&Caret.IsEmpty&&!Editor.IsEmpty)target=Editor.Left+Math.Min(card.Width/3,Editor.Width/2);
+  int x=Clamp(target-card.Width/3,limit.Left,limit.Right-card.Width);
+  if(Kind=="window")x=Clamp(mid-card.Width/2,limit.Left,limit.Right-card.Width);
+  if(Kind!="window"){
+   int inset=Math.Max(3*gap,36*Dpi/96);
+   pointer=Clamp(target-x,inset,card.Width-inset);
+   if(!Phrase.IsEmpty&&(x+pointer<aim.Left||x+pointer>=aim.Right))pointer=-1;
+  }
   return new Point(x,y);
  }
  public string Description(){

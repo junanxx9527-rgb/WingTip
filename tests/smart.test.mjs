@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setImmediate as tick} from 'node:timers/promises'
 import {DatabaseSync} from 'node:sqlite'
-import {cleanMessage,historyFor,promptFor,decodeReview,dailyLimit} from '../desktop/review.mjs'
+import {cleanMessage,historyFor,promptFor,decodeReview,dailyLimit,evidenceFor,contextFor,locateEvidence} from '../desktop/review.mjs'
+import {overlayPacket,encodeLine} from '../desktop/overlay.mjs'
 import {reviewer} from '../desktop/reviewer.mjs'
 import {event} from '../desktop/events.mjs'
 import {fieldStore} from '../desktop/field.mjs'
@@ -32,6 +33,32 @@ test('模型可独立从全部可用方法选择，证据须在原话中，禁�
  assert.equal(decode({decision:'quiet'}),null)
  assert.throws(()=>decode({},['M04']))
  for(const a of [{method:'M99'},{evidence:'伪造引文'},{say:'请直接修改原件'},{say:'https://example.org'},{tip:'x'.repeat(90)}])assert.throws(()=>decode(a))
+})
+test('模型选句脱离关键词表，个性化后仍能逐字定位，序列化不携带定位字段',()=>{
+ const evidence='两份登记表采用了不同的年份口径'
+ const h=[e('先核对北区材料。'+evidence+'，合并会产生四年的偏差。')]
+ const card=decodeReview(JSON.stringify({...example,evidence}),h)
+ assert.equal(evidenceFor(card),evidence)
+ assert(contextFor(card).includes('，合并会'))
+ assert(!JSON.stringify(card).includes(evidence))
+ const packet=overlayPacket({...card,cueOnly:true},{modelCard:card,feedback:['7','s']})
+ assert.deepEqual(packet.slice(10),['7','s','cue',evidence,'evidence',contextFor(card)])
+ assert.deepEqual(encodeLine(packet).trimEnd().split('|').map(x=>Buffer.from(x,'base64').toString()),packet)
+ for(const opt of [{preview:true},{replay:true}])assert.deepEqual(overlayPacket(card,opt).slice(13),['','normal',''])
+ assert.deepEqual(overlayPacket({...card,draft:true}).slice(13),['','normal',''])
+ assert.deepEqual(overlayPacket({...card}).slice(13),['','evidence',''])
+})
+test('只定位本轮来源，拒绝重复、遮盖、草稿和跨段引用',()=>{
+ const word='年级和毕业年份需要分开'
+ const h=[e(word+'，先核对。'),e('已经把人数和文件数量等同。',2,'assistant')]
+ assert.equal(locateEvidence(h,word),'')
+ assert(locateEvidence(h,word,true).includes(word))
+ assert(locateEvidence(h,'文件数量').includes('文件数量'))
+ assert.equal(locateEvidence([e(word+'。'+word)],word),'')
+ for(const marker of ['部分内容已隐藏','[代码省略]','两行分开\n另一段话','验证码是一个例外','https://example.org'])assert.equal(locateEvidence([e(marker)],marker),'')
+ for(const flags of [{draft:true},{unconfirmed:true}])assert.equal(locateEvidence([{...e(word),...flags}],word),'')
+ const stale=decodeReview(JSON.stringify({...example,evidence:word}),h)
+ assert.deepEqual(overlayPacket(stale).slice(13),['','evidence',''])
 })
 function fixture(run){
  let now=1000,ready=true,permit=true

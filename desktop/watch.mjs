@@ -1,3 +1,4 @@
+import {overlayPacket,encodeLine} from './overlay.mjs'
 import {draftReader,change,settle} from './drafts.mjs'
 import {feedbackState} from './feedback.mjs'
 const feedback=feedbackState()
@@ -8,7 +9,7 @@ import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {DatabaseSync} from 'node:sqlite'
 import {root} from '../plugins/wingtip/store.mjs'
-import {scope,report,setting,folder,field,reserveReview} from './control.mjs'
+import {scope,report,setting,folder,field,reserveReview,position,savePosition} from './control.mjs'
 import {reviewer} from './reviewer.mjs'
 import {adapt,offered,observe,totals} from './response.mjs'
 import {location,cursor,consume,consider,allowed} from './events.mjs'
@@ -16,7 +17,8 @@ const isolated=process.argv.includes('--isolated')&&!!process.env.WINGTIP_DATA&&
 const home=isolated?path.join(root,'index'):(process.env.CODEX_HOME||path.join(os.homedir(),'.codex'))
 const ui=spawn(path.join(folder,isolated&&process.env.WINGTIP_STAGING==='1'?'Wingtip.next.exe':'Wingtip.exe'),isolated?['--isolated']:[],{windowsHide:false,stdio:['pipe','pipe','ignore']})
 let displayError='',reader,version,tidy=0,retry=0,draftState='',draftChanges=0,recent,muted=false
-let draftOutcome='',draftShown=0,placed=''
+let currentPosition
+let draftOutcome='',draftShown=0,placed='',modelPlacement=''
 const outcome=value=>{draftOutcome=value}
 let seenVisible=0,focusPreserved=null,active=false,source,lastScope,problem='',last,received=0,shown=0,notice,started=Date.now(),test=0
 const db=new DatabaseSync(path.join(root,'personal.sqlite'),{readOnly:true})
@@ -54,10 +56,11 @@ function flushReviews(){
   const disabled=JSON.parse(projectStatus.get(m.project).disabled||'[]')
   if(!allowed(c,choice.id,Date.now(),disabled)||feedback.suppressed(m.id,choice.id,choice.advanced))continue
   const next=personal(choice,scope())
-  if(next){c.pending=true;show(next,m.id)}
+  if(next){c.pending=true;show(next,m.id,false,false,j.history.at(-1)?.text,choice)}
  }
 }
 function resetSmart(){
+ modelPlacement=''
  advisor.clear();advisor.forget(demoThread);answers.length=0
  for(const c of threads.values())advisor.forget(c)
 }
@@ -69,7 +72,7 @@ function logField(n,kind,extra={}){
 function personal(card,s){
  return adapt(card,JSON.parse(practice.get(s.project)?.rows||'[]'))
 }
-const send=(...a)=>ui.stdin.write(a.map(x=>Buffer.from(String(x),'utf8').toString('base64')).join('|')+'\n')
+const send=(...a)=>ui.stdin.write(encodeLine(a))
 // Pass only a catalogue id to a transient local manager. No transcript in the URL or on disk.
 let launcher,managerUrl
 function openStudio(id=''){
@@ -82,15 +85,15 @@ function openStudio(id=''){
  launcher.on('error',()=>{managerUrl=launcher=null;displayError='无法打开协作导师，请双击启动脚本。'})
 }
 function update(){
- report({pid:process.pid,smartSince,smart:smartSince?advisor.summary():null,counts:observing?counts:null,observing,draftState,draftChanges,draftShown,placed,seenVisible,focusPreserved,generation:lastScope?.generation,threads:threads.size,received,shown,last,problem:problem||displayError,running:active})
+ report({pid:process.pid,smartSince,smart:smartSince?{...advisor.summary(),placement:modelPlacement}:null,counts:observing?counts:null,observing,draftState,draftChanges,draftShown,placed,seenVisible,focusPreserved,generation:lastScope?.generation,threads:threads.size,received,shown,last,problem:problem||displayError,running:active})
 }
-function show(card,id,preview=false,replay=false){
+function show(card,id,preview=false,replay=false,sourceText='',modelCard=card){
  if(!card)return
  notice={id,card,preview,replay,observing,study:threads.get(id)?.match?study:null,awaiting:true}
- send('card',preview?'体验 · '+card.id:card.id,card.tip||card.title,card.reason,card.say,card.check,card.draft?'draft':'sent',...(card.span||['','','']),...feedback.offer(notice))
+ send(...overlayPacket(card,{preview,replay,sourceText,modelCard,feedback:feedback.offer(notice)}))
 }
 function demo(){
- show({...example,tip:'我会在你写字的地方附近提醒你。点这句话，看看下一步怎么说。'},null,true)
+ show(example,null,true)
 }
 function resetDrafts(){
  reader?.close();reader=null;version=undefined;draftOutcome=''
@@ -137,6 +140,8 @@ function drafts(s,disabled,now){
 function tick(){
  if(!active)return
  const s=scope()
+ const saved=position()
+ if(saved!==currentPosition){currentPosition=saved;send('position',saved)}
  if(!s.enabled){resetSmart();observing=0;counts=totals();send('exit');return}
  if(s.generation!==lastScope?.generation){
   resetSmart();feedback.clear();resetDrafts();recent=null;draftChanges=draftShown=0;placed='';received=shown=seenVisible=0;last=undefined;focusPreserved=null;counts=totals();retry=0;threads.clear();notice=null;started=Date.now();lastScope=s;test=s.test||0
@@ -184,6 +189,9 @@ function tick(){
   if(Date.now()-c.lastAt>900000){c.previous='';c.request=''}
   consume(c,f,started,e=>{
    received++;last=Date.now()
+   if(notice?.id===row.id&&notice.card.model&&!notice.replay){
+    c.pending=false;send('clear');notice=null
+   }
    if(e.role==='user'){
     if(c.due)outcome('已发送，按正式消息判断')
     c.due=0
@@ -219,7 +227,7 @@ function tick(){
    if(!next)return
    c.pending=true
    next.reply=e.role==='assistant'
-   show(next,row.id)
+   show(next,row.id,false,false,e.text)
   })
  }
  for(const id of threads.keys())if(!seen.has(id)){
@@ -247,6 +255,7 @@ ui.stdin.on('error',()=>{})
 ui.on('exit',()=>{resetSmart();if(active){active=false;observing=0;update()}process.exit(0)})
 createInterface({input:ui.stdout}).on('line',data=>{
  const cmd=data.trim()
+ if(cmd.startsWith('position|')){savePosition(cmd.slice(9));currentPosition=position();update()}
  if(cmd==='restore-topics'){feedback.clear();safeTick()}
  if(cmd.startsWith('feedback|')&&notice&&threads.has(notice.id)){
   const s=scope()
@@ -265,6 +274,7 @@ createInterface({input:ui.stdout}).on('line',data=>{
   if(id)openStudio(notice?.card?.id===id&&notice.card.advanced?'up'+id:id)
  }
  if(cmd.startsWith('placed|'))placed=cmd.split('|')[1]
+ if(cmd==='unlocated'){modelPlacement='unlocated';update()}
  if(cmd==='skipped'){
   logField(notice,'skipped')
   const c=threads.get(notice?.id)
@@ -280,7 +290,11 @@ createInterface({input:ui.stdout}).on('line',data=>{
   if(c)c.pending=false
   notice=null;update()
  }
- if(cmd==='shown'){displayError='';seenVisible++;if(notice)notice.awaiting=false}
+ if(cmd==='shown'){
+  displayError='';seenVisible++
+  if(notice?.card.model&&!notice.preview&&!notice.replay)modelPlacement=placed
+  if(notice)notice.awaiting=false
+ }
  if(cmd.startsWith('focus-'))focusPreserved=cmd==='focus-ok'
  if(cmd==='ready'){
   active=true;safeTick();setInterval(safeTick,300)

@@ -49,6 +49,8 @@ You need a compatible Codex CLI with local plugin support. Desktop reminders als
 
 > Both launches failed while loading the same configuration. The error was identical. Should I keep editing the login page? Suggest one next step and tell me what evidence to collect. Don't change files.
 
+Type `这个不行，再改改` on the home page and pause to see an [inline suggestion](./docs/原位指导.png). With desktop following and smart reminders enabled, Wingtip places advice beside the passage the model identified in the active Windows Codex conversation. It skips the note when the passage is hidden or ambiguous. **贴图位置** lets you preview and pin ordinary local reminders separately.
+
 To get suggestions while working, enable **桌面提醒** (Desktop reminders) for a verified project. **输入时提醒** (Draft reminders) is a separate switch. Wingtip lets you edit or ignore suggestions and never sends them for you.
 
 ## Data and costs

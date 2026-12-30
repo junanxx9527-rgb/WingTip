@@ -25,17 +25,17 @@ export function adapt(card,logs){
   const step=support(card.id,mode)
   if(!step)return base
   if(mode==='repair')return {...base,reason:step+' '+base.reason}
-  return {...base,tip:(card.model?'AI · ':'')+step,reason:'上次在帮助后达标。这次可以先自己选，想看完整示范可点「看做法」。',say:(card.prefix||'')+'请先等我判断，再核对我的选择。'+step,check:'先自己说明做法和适用条件，再对照实际结果。'}
+  return {...base,cueOnly:true,tip:(card.model?'AI · ':'')+step,reason:'上次在帮助后达标。这次可以先自己选，想看完整示范可点「看做法」。',say:(card.prefix||'')+'请先等我判断，再核对我的选择。'+step,check:'先自己说明做法和适用条件，再对照实际结果。'}
  }
  const basic=same.filter(x=>!x.advanced)
  const p=progress(card.id,basic)
  const state=profile(card.id,basic,false)
- if(cues[card.id]&&['cue','try'].includes(state.mode)&&p.level!=='explain')return {...base,tip:(card.model?'AI · ':'')+cues[card.id]}
+ if(cues[card.id]&&['cue','try'].includes(state.mode)&&p.level!=='explain')return {...base,cueOnly:true,tip:(card.model?'AI · ':'')+cues[card.id]}
  const known=p.level!=='explain'&&(p.level==='compact'||p.last?.actor==='self'&&p.last.outcome==='pass')
  if(!known)return base
  if(['M07','M08'].includes(card.id))return null
  if(!cues[card.id])return base
- return {...base,tip:(card.model?'AI · ':'')+cues[card.id]}
+ return {...base,cueOnly:true,tip:(card.model?'AI · ':'')+cues[card.id]}
 }
 
 // These textual signals describe the next user message, never task success or mastery.

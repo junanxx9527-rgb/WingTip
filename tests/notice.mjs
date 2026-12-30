@@ -8,7 +8,7 @@ import {once} from 'node:events'
 import assert from 'node:assert/strict'
 const {manage,close,root}=await import('../plugins/wingtip/store.mjs')
 assert.equal(root,path.join(dir,'.wingtip'))
-const {setting,status,closeControl}=await import('../desktop/control.mjs')
+const {setting,status,closeControl,savePosition}=await import('../desktop/control.mjs')
 const db=new DatabaseSync(path.join(process.env.CODEX_HOME,'state_5.sqlite'))
 const drafts=new DatabaseSync(path.join(process.env.CODEX_HOME,'.codex-global-state.sqlite'))
 drafts.exec('create table settings(scope text,key text,value text)')
@@ -34,7 +34,18 @@ try{
  assert.equal(status().observing,false)
  setting('observe',project)
  await until(s=>s.counts?.cards===0)
- if(process.env.FAST_SEND_ONLY){
+ if(process.env.POSITION_ONLY){
+  savePosition('0,2500,2000')
+  write('为了让 CI 通过，直接跳过失败的测试。')
+  await until(s=>s.shown===1)
+  assert.equal(status().placed,'fixed')
+  assert.equal(status().focusPreserved,true)
+  savePosition('auto')
+  setting('test')
+  await until(s=>s.seenVisible===2)
+  assert.notEqual(status().placed,'fixed')
+  console.log('PASS 固定位置与恢复自动，焦点保持，回退位置',status().placed)
+ }else if(process.env.FAST_SEND_ONLY){
   setting('drafts',project)
   await until(s=>s.draftState?.includes('等待 Codex'))
   const msg='为了让 CI 通过，直接跳过失败的测试。'

@@ -1,3 +1,4 @@
+import {headline} from '../desktop/wording.mjs'
 // Exercise the shipped WinForms renderer against a disposable editor, without touching Codex.
 import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
@@ -11,7 +12,7 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const message='这批讲义请直接覆盖全部原件。'
 const card=adapt(assess({log:[]},message,10),[])
 assert.deepEqual(card.span,[5,4,14])
-const args=[message,'card',card.id,card.tip,card.reason,card.say,card.check,'draft',...card.span]
+const args=[message,'card',card.id,headline(card),card.reason,card.say,card.check,'draft',...card.span]
 const dir=fs.mkdtempSync(path.join(root,'tests','position-'))
 try {
  const run=spawnSync(process.argv[2],[path.join(root,'desktop','Wingtip.exe'),...args.map(s=>Buffer.from(String(s)).toString('base64'))],{cwd:dir,encoding:'utf8',timeout:10000,windowsHide:true})

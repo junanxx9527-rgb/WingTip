@@ -11,8 +11,8 @@ class Coach : Form {
  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
  [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
- static readonly Color mint=Color.FromArgb(132,235,208), ink=Color.FromArgb(247,248,250),
-  grey=Color.FromArgb(173,185,197),body=Color.FromArgb(216,222,230),dark=Color.FromArgb(11,40,36);
+ static readonly Color mint=Color.FromArgb(132,235,208), ink=Color.FromArgb(22,23,26),
+  grey=Color.FromArgb(80,87,97), soft=Color.FromArgb(239,242,245), edge=Color.FromArgb(216,220,225);
  readonly NotifyIcon tray=new NotifyIcon();
  readonly System.Windows.Forms.Timer timeout=new System.Windows.Forms.Timer();
  readonly ToolStripMenuItem status=new ToolStripMenuItem("正在连接 Wingtip");
@@ -22,11 +22,77 @@ class Coach : Form {
  readonly ToolStripMenuItem restore=new ToolStripMenuItem("恢复本次略过的主题");
  readonly ToolStripMenuItem smart=new ToolStripMenuItem("智能提醒 · 未开启");
  readonly ToolStripMenuItem inputState=new ToolStripMenuItem("草稿未开启");
+ readonly ToolStripMenuItem autoPlace=new ToolStripMenuItem("恢复自动定位");
+ bool positionOnly,dragging,diagnostics;
+ static bool Evidence(string[] a){return a!=null&&a.Length>14&&a[14]=="evidence";}
+ bool Automatic{get{return Evidence(card);}}
+ bool Fixed{get{return pinned!=null&&!Automatic;}}
+ Point down,grab;
+ Screen pinned;
+ int pinX,pinY;
  float scale;
+ [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point pt,uint flags);
+ [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor,int type,out uint x,out uint y);
+ static float ScaleFor(Screen screen){
+  uint x,y;
+  return GetDpiForMonitor(MonitorFromPoint(screen.Bounds.Location,2),0,out x,out y)==0?x/96f:1f;
+ }
+ static int Limit(int n,int max){return Math.Max(0,Math.Min(n,max));}
+ Rectangle Work{get{return Fixed?pinned.WorkingArea:anchor.Work;}}
+ Point PinnedAt(Size size){
+  var w=Work;
+  return new Point(w.Left+(int)Math.Round((w.Width-size.Width)*pinX/10000.0),
+                   w.Top+(int)Math.Round((w.Height-size.Height)*pinY/10000.0));
+ }
+ void SetPosition(string value){
+  pinned=null;
+  var fields=value.Split(',');
+  int n,x,y;
+  var screens=Screen.AllScreens;
+  if(fields.Length==3&&int.TryParse(fields[0],out n)&&int.TryParse(fields[1],out x)&&int.TryParse(fields[2],out y)&&n>=0&&x>=0&&x<=10000&&y>=0&&y<=10000){
+   pinned=n<screens.Length?screens[n]:Screen.PrimaryScreen;pinX=x;pinY=y;
+  }
+  autoPlace.Enabled=pinned!=null;
+ }
+ string PositionValue(){
+  return pinned==null?"auto":Math.Max(0,Array.IndexOf(Screen.AllScreens,pinned))+","+pinX+","+pinY;
+ }
+ void DragTo(Point at){
+  if(pressed!=details||card==null||Automatic)return;
+  if(!dragging){
+   var threshold=SystemInformation.DragSize;
+   if(Math.Abs(at.X-down.X)<threshold.Width&&Math.Abs(at.Y-down.Y)<threshold.Height)return;
+   dragging=true;timeout.Stop();Cursor=Cursors.SizeAll;
+  }
+  var next=Screen.FromPoint(at);
+  bool changed=!next.Equals(pinned);
+  if(changed){
+   float ratio=ScaleFor(next)/scale;
+   scale*=ratio;pinned=next;
+   grab=new Point((int)(grab.X*ratio),(int)(grab.Y*ratio));
+   Render();
+  }
+  var w=Work;
+  int dx=Math.Max(1,w.Width-rendered.Width),dy=Math.Max(1,w.Height-rendered.Height);
+  pinX=(int)Math.Round(10000.0*Limit(at.X-grab.X-w.Left,dx)/dx);
+  pinY=(int)Math.Round(10000.0*Limit(at.Y-grab.Y-w.Top,dy)/dy);
+  origin=PinnedAt(rendered);
+  if(changed){
+   DrawCard(true);
+  }else if(!capture)Location=origin;
+ }
+ void Drop(){
+  dragging=false;pressed=0;autoPlace.Enabled=true;
+  Cursor=Cursors.Hand;
+  if(!capture)Capture=false;
+  Render();DismissAfter(16000);Emit("position|"+PositionValue());Emit("placed|fixed");
+ }
  Anchor anchor;
  Point origin;
  readonly System.Windows.Forms.Timer follow=new System.Windows.Forms.Timer();
  int epoch;
+ bool tracking;
+ int trackingTicks;
  int pointer=-1;
  bool above=true;
  readonly bool capture;
@@ -36,7 +102,7 @@ class Coach : Form {
  protected override CreateParams CreateParams {get{CreateParams p=base.CreateParams;p.ExStyle|=0x08000000 | 0x80 | 0x80000;return p;}}
  int px(int n){return (int)Math.Round(n*scale);}
  void Emit(string text){Console.WriteLine(text);Console.Out.Flush();}
- void HideCard(){epoch++;follow.Stop();timeout.Stop();Hide();card=null;pressed=hover=0;}
+ void HideCard(){if(!capture)anchor=null;dragging=false;pressed=0;if(Capture)Capture=false;epoch++;follow.Stop();timeout.Stop();Hide();card=null;pressed=hover=0;if(positionOnly)Emit("closed");}
  Icon MakeIcon(){
   using(var bmp=new Bitmap(64,64))using(var g=Graphics.FromImage(bmp)){
    g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -56,6 +122,8 @@ class Coach : Form {
   var menu=new ContextMenuStrip();
   menu.Items.Add(status);status.Enabled=false;
   menu.Items.Add(recall);recall.Enabled=false;recall.Click+=(s,e)=>Emit("recall");
+  menu.Items.Add(autoPlace);autoPlace.Enabled=false;
+  autoPlace.Click+=(s,e)=>{HideCard();SetPosition("auto");Emit("position|auto");};
   menu.Items.Add(drafts);drafts.Click+=(s,e)=>Emit("drafts");
   menu.Items.Add(restore);restore.Enabled=false;restore.Click+=(s,e)=>Emit("restore-topics");
   menu.Items.Add(inputState);inputState.Enabled=false;
@@ -69,7 +137,16 @@ class Coach : Form {
   timeout.Interval=20000;
   timeout.Tick+=(s,e)=>{if(copied||!Bounds.Contains(Cursor.Position)) HideCard();else timeout.Interval=3000;};
   follow.Interval=200;
-  follow.Tick+=(s,e)=>{if(anchor!=null&&!anchor.Current())HideCard();};
+  follow.Tick+=(s,e)=>{
+   if(anchor==null||!anchor.Current()){HideCard();return;}
+   if(dragging||Fixed||anchor.Kind!="message"||++trackingTicks%2!=0||tracking)return;
+   tracking=true;
+   var target=anchor;
+   ThreadPool.QueueUserWorkItem(delegate{
+    bool valid=target.MessageCurrent();
+    try{BeginInvoke((Action)(()=>{tracking=false;if(anchor==target&&!Fixed&&!valid&&Visible){Emit("target-lost");HideCard();}}));}catch{}
+   });
+  };
   FormClosed+=(s,e)=>{tray.Visible=false;tray.Dispose();};
  }
 
@@ -128,7 +205,7 @@ class Coach : Form {
  }
  void Glyph(Graphics g,int id,Color color){
   Rectangle r=hit[id];var state=g.Save();
-  g.TranslateTransform(r.Left+(id==copy?px(20):id==details?px(10):r.Width/2f),r.Top+r.Height/2f);
+  g.TranslateTransform(r.Left+(id==copy&&expanded?px(20):id==details?px(10):r.Width/2f),r.Top+r.Height/2f);
   g.ScaleTransform(scale,scale);
   using(var p=new Pen(color,1.6f)){
    p.StartCap=p.EndCap=LineCap.Round;p.LineJoin=LineJoin.Round;
@@ -155,113 +232,129 @@ class Coach : Form {
     throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
   }finally{SelectObject(dc,old);DeleteObject(h);DeleteDC(dc);}
  }
- void Render(){
+ void Render(){DrawCard(false);}
+ void DrawCard(bool duringDrag){
   if(card==null)return;
-  using(var title=Face(17,true))using(var regular=Face(16))using(var small=Face(14))
-  using(var action=Face(14,true))using(var brand=new Font("Segoe UI",15*scale,FontStyle.Bold,GraphicsUnit.Pixel)){
-   int pad=px(12),x=pad+px(18),top=pad+px(expanded?44:13);
-   int w=Math.Min(px(expanded?406:436),anchor.Work.Width-px(40));
-   int tw=w-px(expanded?36:113);
-   int th,bh=0,rh=0,ch=0;
+  Array.Clear(hit,0,hit.Length);
+  bool cue=!expanded&&card.Length>12&&card[12]=="cue";
+  using(var regular=Face(18))using(var small=Face(15))using(var action=Face(14,true)){
+   int pad=px(13),x=pad+px(17),top=pad+px(expanded?46:13);
+   int available=Work.Width-2*pad-px(16);
+   if(!Fixed&&anchor.Frame.Width>=px(360))available=Math.Min(available,anchor.Frame.Width-2*pad-px(8));
+   int w=Math.Min(px(436),available);
+   int tw=w-px(expanded?34:59);
+   string next=positionOnly?card[4]:"“"+card[4]+"”";
+   int th,bh,rh=0,ch=0;
    using(Graphics m=CreateGraphics()){
     m.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-    th=Measure(m,card[2],title,tw);if(expanded)bh=Measure(m,card[4],regular,tw);
+    if(!expanded){
+     int natural=(int)Math.Ceiling(Math.Max(m.MeasureString(card[2],regular).Width,cue?0:m.MeasureString(next,regular).Width));
+     tw=Math.Min(tw,Math.Max(px(180),natural+px(4)));w=tw+px(59);
+    }
+    th=Measure(m,card[2],regular,tw);bh=cue?0:Measure(m,next,regular,tw);
     if(expanded){rh=Measure(m,card[3],small,tw);ch=Measure(m,"核对  "+card[5],small,tw);}
    }
-   int y=top+th+px(10),foot=y+bh+px(4)+(expanded?rh+ch+px(36):0);
-   string options=card.Length>=12&&!preview?card[11]:"";
-   bool allowSkip=expanded&&options.Contains("s"),allowVote=expanded&&options.Contains("v");
-   hit[known]=hit[skip]=hit[useful]=hit[interrupt]=Rectangle.Empty;
-   if(allowSkip||allowVote){
-    if(allowSkip){
-     hit[known]=new Rectangle(x,foot,px(105),px(31));
-     hit[skip]=new Rectangle(x+px(110),foot,px(153),px(31));
+   int y=top+th+(cue?0:px(5)),end=y+bh,foot=end+rh+ch+px(35);
+   int right=pad+w,inner=w-px(34);
+   if(expanded){
+    string options=card.Length>=12&&!preview?card[11]:"";
+    foreach(char flag in new[]{'s','v'}){
+     if(!options.Contains(flag.ToString()))continue;
+     int half=(inner-px(8))/2;
+     hit[flag=='s'?known:useful]=new Rectangle(x,foot,half,px(33));
+     hit[flag=='s'?skip:interrupt]=new Rectangle(x+half+px(8),foot,half,px(33));
+     foot+=px(40);
     }
-    if(allowVote){
-     if(allowSkip)foot+=px(36);
-     hit[useful]=new Rectangle(x,foot,px(96),px(31));
-     hit[interrupt]=new Rectangle(x+px(102),foot,px(112),px(31));
-    }
-    foot+=px(40);
+    hit[details]=new Rectangle(x,foot,px(72),px(34));
+    hit[guide]=new Rectangle(x+px(74),foot,inner-px(182),px(34));
+    hit[copy]=new Rectangle(right-px(122),foot,px(105),px(34));
+    if(!preview)hit[quiet]=new Rectangle(right-px(72),pad+px(7),px(30),px(30));
    }
-   int h=expanded?foot+px(47)-pad:th+px(26);
-   hit[close]=new Rectangle(pad+w-px(40),pad+px(7),px(30),px(30));
-   hit[quiet]=preview?Rectangle.Empty:new Rectangle(pad+w-px(72),pad+px(7),px(30),px(30));
-   hit[details]=new Rectangle(x-px(3),foot,px(86),px(32));
-   hit[guide]=new Rectangle(x+px(86),foot,px(102),px(32));
-   hit[copy]=new Rectangle(pad+w-px(120),foot,px(102),px(32));
+   int h=expanded?foot+px(48)-pad:Math.Max(px(cue?52:78),end+px(13)-pad);
+   hit[close]=new Rectangle(right-px(38),pad+px(7),px(30),px(30));
    if(!expanded){
-    hit[details]=new Rectangle(pad,pad,w-px(75),h);
-    hit[close].Y=pad+(h-px(30))/2;
-    if(!preview)hit[quiet].Y=hit[close].Y;
-    else hit[quiet]=Rectangle.Empty;
-    hit[copy]=hit[guide]=Rectangle.Empty;
+    if(!cue&&!positionOnly)hit[copy]=new Rectangle(right-px(38),pad+px(39),px(30),px(30));
+    hit[details]=new Rectangle(pad,pad,w-px(39),h);
    }
    using(var bmp=new Bitmap(w+2*pad,h+2*pad,System.Drawing.Imaging.PixelFormat.Format32bppPArgb)){
-    origin=anchor.Place(bmp.Size,px(9),out pointer,out above);
+    origin=anchor.Place(bmp.Size,px(7),out pointer,out above);
+    // A sent message has no verified span in the editor. Never point at unrelated text.
+    if(anchor.Kind!="message"&&(card[6]!="draft"||anchor.Phrase.IsEmpty&&anchor.Caret.IsEmpty))pointer=-1;
+    if(Fixed){origin=PinnedAt(bmp.Size);pointer=-1;}
+    else if(positionOnly)origin=new Point(Work.Left+(Work.Width-bmp.Width)/2,Work.Top+(Work.Height-bmp.Height)/5);
     using(Graphics g=Graphics.FromImage(bmp)){
      g.SmoothingMode=SmoothingMode.AntiAlias;
      g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-     for(int i=9;i>0;i--)Fill(g,new Rectangle(pad-px(i),pad-px(i)+px(2),w+px(i)*2,h+px(i)*2),16+i,Color.FromArgb(10,0,0,0));
      var surface=new Rectangle(pad,pad,w,h);
-     using(var path=Round(surface,px(16)))
-     using(var bg=new LinearGradientBrush(surface,Color.FromArgb(38,47,51),Color.FromArgb(29,31,36),48f))
-     using(var line=new Pen(Color.FromArgb(78,87,92),scale*0.8f)){
-      g.FillPath(bg,path);g.DrawPath(line,path);
+     for(int i=10;i>0;i--)Fill(g,new Rectangle(pad-px(i),pad-px(i)+px(2),w+px(i)*2,h+px(i)*2),18+i,Color.FromArgb(2+(10-i),10,17,26));
+     using(var shape=Round(surface,px(18)))using(var line=new Pen(edge,scale*.8f)){
+      g.FillPath(Brushes.White,shape);g.DrawPath(line,shape);
+      if(pointer>=0){
+       int by=above?surface.Bottom:surface.Top,dir=above?1:-1;
+       var points=new[]{new Point(pointer-px(10),by-dir*px(1)),new Point(pointer,by+dir*px(9)),new Point(pointer+px(10),by-dir*px(1))};
+       g.FillPolygon(Brushes.White,points);g.DrawLines(line,points);
+      }
      }
-     if(pointer>=0){
-      int by=above?surface.Bottom-1:surface.Top+1;
-      int ty=by+(above?1:-1)*px(9);
-      using(var b=new SolidBrush(mint))g.FillPolygon(b,new Point[]{new Point(pointer-px(7),by),new Point(pointer+px(7),by),new Point(pointer,ty)});
-     }
-     Wing(g,x-px(4),pad+(expanded?px(12):(h-px(20))/2),px(20));
+     Label(g,card[2],regular,ink,new Rectangle(x,top,tw,th));
+     if(!cue)Label(g,next,regular,ink,new Rectangle(x,y,tw,bh));
      if(expanded){
-     Label(g,"Wingtip",brand,mint,new Rectangle(x+px(26),pad+px(7),px(69),px(29)));
-     string hint=hover==known?"本次运行略过这类":hover==skip?"仅此对话略过这类":hover==interrupt?"这次不该打扰":hover==useful?"记录你的反馈":hover==quiet?"本次会话静音":preview?"示例":card.Length>6&&card[6]=="draft"?"发送前":"协作建议";
-     Label(g,hint,small,grey,new Rectangle(x+px(94),pad+px(7),px(192),px(30)));
+      string hint=hover==known?"本次运行略过这类":hover==skip?"仅此对话略过这类":hover==quiet?"本次会话静音":preview?"示例":card[6]=="draft"?"发送前":"发送后";
+      Label(g,"Wingtip   ·   "+hint,small,grey,new Rectangle(x,pad+px(6),inner-px(62),px(30)));
+      using(var line=new Pen(edge,scale))g.DrawLine(line,x,end+px(10),x+inner,end+px(10));
+      Label(g,card[3],small,grey,new Rectangle(x,end+px(18),inner,rh));
+      Label(g,"核对  "+card[5],small,grey,new Rectangle(x,end+rh+px(23),inner,ch));
+      foreach(int i in new[]{known,skip,useful,interrupt}){
+       if(hit[i].IsEmpty)continue;
+       Fill(g,hit[i],9,hover==i?edge:soft);
+       Label(g,i==known?"这类我会了":i==skip?"本对话略过这类":i==interrupt?"打扰了":"有帮助",action,ink,hit[i],true);
+      }
+      Glyph(g,details,grey);
+      Label(g,"收起",small,grey,new Rectangle(x+px(23),foot,px(48),px(34)));
+      Label(g,"看做法",action,hover==guide?grey:ink,hit[guide],true);
+      Fill(g,hit[copy],10,hover==copy?grey:ink);
+      Glyph(g,copy,Color.White);
+      Label(g,copied?"已复制":failed?"重试复制":"复制建议",action,Color.White,new Rectangle(hit[copy].Left+px(30),foot,px(70),px(34)),true);
      }
-     foreach(int i in new[]{quiet,close}){
-      if(hit[i].IsEmpty)continue;
-      if(hover==i)Fill(g,hit[i],8,Color.FromArgb(28,255,255,255));
-      Glyph(g,i,hover==i?ink:grey);
+     if(expanded||hover!=0||copied||failed){
+      foreach(int i in new[]{quiet,close,copy}){
+       if(hit[i].IsEmpty||i==copy&&expanded)continue;
+       if(hover==i)Fill(g,hit[i],9,soft);
+       if(i==copy&&failed)Label(g,"重试",action,ink,hit[i],true);
+       else Glyph(g,i,hover==i?ink:grey);
+      }
      }
-     Label(g,card[2],title,hover==details&&!expanded?mint:ink,new Rectangle(expanded?x:x+px(26),top,tw,th));
-     if(expanded){
-      Fill(g,new Rectangle(x-px(4),y-px(3),tw+px(8),bh+px(6)),7,Color.FromArgb(20,132,235,208));
-      Label(g,card[4],regular,mint,new Rectangle(x,y,tw,bh));
-      int ey=y+bh+px(10);
-      using(var p=new Pen(Color.FromArgb(65,255,255,255)))g.DrawLine(p,x,ey,x+tw,ey);
-      Label(g,card[3],small,body,new Rectangle(x,ey+px(10),tw,rh));
-      Label(g,"核对  "+card[5],small,grey,new Rectangle(x,ey+px(16)+rh,tw,ch));
-     }
-     if(expanded){
-     foreach(int i in new[]{known,skip,useful,interrupt}){
-      if(hit[i].IsEmpty)continue;
-      Fill(g,hit[i],8,Color.FromArgb(hover==i?36:16,255,255,255));
-      Label(g,i==known?"这类我会了":i==skip?"本对话略过这类":i==interrupt?"打扰了":"有帮助",small,hover==i?mint:body,hit[i],true);
-     }
-     Color secondary=hover==details?mint:grey;
-     Glyph(g,details,secondary);
-     Label(g,expanded?"收起":"为什么",small,secondary,new Rectangle(x+px(17),foot,px(68),px(32)));
-     Label(g,"看做法",action,hover==guide?mint:ink,hit[guide],true);
-     Fill(g,hit[copy],10,hover==copy?Color.FromArgb(171,248,227):mint);
-     Glyph(g,copy,dark);
-     Label(g,copied?"已复制":failed?"重试复制":"复制建议",action,dark,new Rectangle(hit[copy].Left+px(29),foot,px(64),px(32)),true);
-    }
     }
     rendered=bmp.Size;
-    if(!capture)Present(bmp);
+    if(!capture){if(Fits()&&(!Automatic||pointer>=0)&&(!dragging||duringDrag))Present(bmp);}
     else if(!checking)bmp.Save(expanded?"expanded.png":"preview.png",System.Drawing.Imaging.ImageFormat.Png);
    }
   }
  }
  int Target(Point pos){for(int i=1;i<hit.Length;i++)if(hit[i].Contains(pos))return i;return 0;}
  void Hover(int n){if(n!=hover){hover=n;Cursor=n==0?Cursors.Default:Cursors.Hand;Render();}}
- protected override void OnMouseMove(MouseEventArgs e){Hover(Target(e.Location));}
- protected override void OnMouseLeave(EventArgs e){Hover(0);}
- protected override void OnMouseDown(MouseEventArgs e){if(e.Button==MouseButtons.Left)pressed=Target(e.Location);}
+ protected override void OnMouseMove(MouseEventArgs e){
+  if(pressed==details&&e.Button==MouseButtons.Left)DragTo(new Point(origin.X+e.X,origin.Y+e.Y));
+  if(!dragging)Hover(Target(e.Location));
+ }
+ protected override void OnMouseLeave(EventArgs e){if(!dragging)Hover(0);}
+ protected override void OnMouseDown(MouseEventArgs e){
+  if(e.Button!=MouseButtons.Left||card==null)return;
+  pressed=Target(e.Location);
+  if(pressed==details||expanded&&pressed==0){
+   if(pressed==0)pressed=details;
+   grab=e.Location;down=new Point(origin.X+grab.X,origin.Y+grab.Y);
+   if(!capture)Capture=true;
+  }
+ }
+ protected override void OnMouseCaptureChanged(EventArgs e){
+  base.OnMouseCaptureChanged(e);
+  if(!Capture&&dragging)Drop();
+ }
  protected override void OnMouseUp(MouseEventArgs e){
+  if(dragging){Drop();return;}
   int id=pressed;pressed=0;
+  if(!capture&&Capture)Capture=false;
+  if(positionOnly&&id==details)return;
   if(card==null||e.Button!=MouseButtons.Left||Target(e.Location)!=id)return;
   if(id>=known&&id<=interrupt&&expanded&&card.Length>=12&&!hit[id].IsEmpty){
    Emit("feedback|"+(id==known?"known":id==skip?"skip":id==interrupt?"interrupt":"useful")+"|"+card[10]);
@@ -269,7 +362,13 @@ class Coach : Form {
   }
   if(id==close)HideCard();
   if(id==quiet&&!preview){Emit("thread");HideCard();}
-  if(id==details){expanded=!expanded;Render();DismissAfter(30000);}
+  if(id==details){
+   expanded=!expanded;Render();
+   if(expanded&&(!Fits()||Automatic&&pointer<0)){
+    expanded=false;Render();return;
+   }
+   DismissAfter(30000);
+  }
   if(id==guide){Emit("guide|"+card[1].Substring(card[1].Length-3));HideCard();return;}
   if(id==copy){
    try{copyText(card[4]);copied=true;failed=false;DismissAfter(1300);}
@@ -285,43 +384,79 @@ class Coach : Form {
  void Card(string[] a){
   int token=++epoch;
   var before=GetForegroundWindow();
-  var basic=global::Anchor.Get(false);
+  var basic=positionOnly?new Anchor():global::Anchor.Get(false);
   if(capture){
    basic.Kind="caret";basic.Caret=new Rectangle(basic.Work.Left+px(190),basic.Work.Bottom-px(100),1,px(20));
    Display(a,basic,before);return;
   }
+  if(positionOnly){
+   basic.Work=basic.Frame=Screen.PrimaryScreen.WorkingArea;
+   Display(a,basic,before);return;
+  }
+  bool strict=Evidence(a);
+  if(strict&&diagnostics)Emit("initial "+basic.Description());
+  if(strict&&(basic.Window==IntPtr.Zero||String.IsNullOrWhiteSpace(a[13]))){Emit("unlocated");Emit("skipped");return;}
   if(basic.Window==IntPtr.Zero){
    if(a.Length>6&&a[6]=="draft"&&!a[1].StartsWith("体验")){Emit("skipped");return;}
    Display(a,basic,before);return;
   }
+  if(pinned!=null&&!strict){Display(a,basic,before);return;}
   // Keep tray and edit cancellation responsive even if the accessibility provider stalls.
-  var fallback=new System.Windows.Forms.Timer();fallback.Interval=460;
+  var fallback=new System.Windows.Forms.Timer();fallback.Interval=strict?2200:800;
   fallback.Tick+=(sender,e)=>{
    fallback.Stop();fallback.Dispose();
-   if(token==epoch){epoch++;Display(a,basic,before);}
+   if(token==epoch){epoch++;if(strict){Emit("unlocated");Emit("skipped");}else Display(a,basic,before);}
   };
   fallback.Start();
   ThreadPool.QueueUserWorkItem(delegate{
    try{
     int start=-1,count=0,total=0;
     if(a.Length>=10&&a[6]=="draft"&&(!int.TryParse(a[7],out start)||!int.TryParse(a[8],out count)||!int.TryParse(a[9],out total)))start=-1;
-    var found=global::Anchor.Get(true,start,count,total);
+    var found=global::Anchor.Get(true,start,count,total,a.Length>13&&a[13].Length>0);
+    if(a.Length>13&&a[6]=="sent"&&found.Window==basic.Window){
+     found.AttachMessage(a[13],strict&&a.Length>15?a[15]:"");
+     // Electron sometimes rebuilds the accessibility tree while a reply is laid out.
+     if(strict&&found.Kind!="message"&&found.Current()&&found.Result!="ambiguous"){
+      Thread.Sleep(200);found.AttachMessage(a[13],strict&&a.Length>15?a[15]:"");
+     }
+    }
     BeginInvoke((Action)(()=>{
      if(token!=epoch)return;
      epoch++;fallback.Stop();fallback.Dispose();
+     if(strict&&diagnostics)Emit("lookup "+found.Result+" "+found.Description());
+     if(strict&&(found.Window!=basic.Window||found.Kind!="message")){Emit("unlocated");Emit("skipped");return;}
      Display(a,found.Window==basic.Window?found:basic,before);
     }));
    }catch{}
   });
  }
+ bool Fits(){
+  var rect=new Rectangle(origin,rendered);
+  if(Fixed)return Work.Contains(rect);
+  return Work.Contains(rect)&&(anchor.Caret.IsEmpty||!rect.IntersectsWith(anchor.Caret))&&
+   (anchor.Phrase.IsEmpty||!rect.IntersectsWith(anchor.Phrase))&&(anchor.Editor.IsEmpty||!rect.IntersectsWith(anchor.Editor));
+ }
  void Display(string[] a,Anchor place,IntPtr before){
   if(!capture&&!place.Current()){Emit("skipped");return;}
   anchor=place;
-  if(!capture&&anchor.Window!=IntPtr.Zero)scale=anchor.Dpi/96f;
-  card=a;preview=a[1].StartsWith("体验");expanded=copied=failed=false;hover=pressed=0;
+  card=a;
+  if(!capture)scale=Fixed?ScaleFor(pinned):anchor.Window!=IntPtr.Zero?anchor.Dpi/96f:ScaleFor(Screen.PrimaryScreen);
+  preview=a[1].StartsWith("体验");expanded=copied=failed=false;hover=pressed=0;
   Render();
+  if(!capture&&!Fixed&&anchor.Kind=="message"&&(pointer<0||!Fits())){
+   if(Automatic){if(diagnostics)Emit("placement "+origin+" "+rendered+" "+anchor.Phrase);Emit("unlocated");Emit("skipped");HideCard();return;}
+   anchor.Phrase=Rectangle.Empty;
+   anchor.Kind=!anchor.Caret.IsEmpty?"caret":!anchor.Editor.IsEmpty?"editor":"window";
+   Render();
+  }
   if(capture){
-   var compact=rendered;Tap(details);
+   var compact=rendered;
+   if(!hit[copy].IsEmpty){
+    string quick=null;copyText=s=>quick=s;checking=true;Tap(copy);
+    if(!copied||quick!=a[4]||expanded)throw new InvalidOperationException("inline copy");
+    copied=checking=false;
+   }
+   Tap(details);
    if(!expanded||rendered.Height<=compact.Height)throw new InvalidOperationException("cannot expand");
    Emit("dpi="+(scale*96)+" compact="+compact+" expanded="+rendered);
    checking=true;Tap(details);
@@ -330,7 +465,7 @@ class Coach : Form {
    if(!copied||saved!=a[4])throw new InvalidOperationException("copy");
    Tap(close);
    if(card!=null)throw new InvalidOperationException("close");
-   card=a;preview=false;copied=false;Render();Tap(quiet);
+   card=a;preview=false;copied=false;expanded=true;Render();Tap(quiet);
    if(card!=null)throw new InvalidOperationException("quiet");
    card=a;preview=true;expanded=false;Render();Tap(details);Tap(guide);
    if(card!=null)throw new InvalidOperationException("guide");
@@ -342,19 +477,36 @@ class Coach : Form {
      if(card!=null)throw new InvalidOperationException("feedback button");
     }
    }
+   // Feed only our own event handlers. Never move the system cursor or type.
+   card=a;preview=true;expanded=false;Render();
+   var area=Screen.PrimaryScreen.WorkingArea;
+   var target=new Point(area.Left+area.Width/5,area.Top+area.Height/5);
+   var start=hit[details].Location;start.Offset(px(18),px(17));
+   OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,start.X,start.Y,0));
+   OnMouseMove(new MouseEventArgs(MouseButtons.Left,0,target.X-origin.X+start.X,target.Y-origin.Y+start.Y,0));
+   OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,start.X,start.Y,0));
+   if(pinned==null||expanded||pointer!=-1||Math.Abs(origin.X-target.X)>1||Math.Abs(origin.Y-target.Y)>1)throw new Exception("drag");
+   var savedPin=PositionValue();SetPosition("auto");SetPosition(savedPin);Render();
+   if(!Fits()||Math.Abs(origin.X-target.X)>1||Math.Abs(origin.Y-target.Y)>1)throw new Exception("restore pin");
+   Emit("drag-ok "+origin+" "+savedPin);
+   SetPosition("auto");Render();if(pinned!=null||!Fits())throw new Exception("resume auto");
    Emit("controls-ok "+headingFamily+" / "+bodyFamily);
   }
   else{
-   Show();DismissAfter(14500);
-   if(!Visible||Size!=rendered||Bounds.Location!=origin||!anchor.Work.Contains(Bounds)||(!anchor.Caret.IsEmpty&&Bounds.IntersectsWith(anchor.Caret))||(!anchor.Phrase.IsEmpty&&Bounds.IntersectsWith(anchor.Phrase))){Emit("display-error");HideCard();return;}
+   if(!Fits()){Emit("skipped");HideCard();return;}
+   Show();DismissAfter(Math.Min(30000,Math.Max(14500,(card[2].Length+card[4].Length)*180)));
+   if(!Visible||Size!=rendered||Bounds.Location!=origin||!Fits()){Emit("display-error");HideCard();return;}
    if(anchor.Window!=IntPtr.Zero)follow.Start();
-   Emit("placed|"+anchor.Kind);
+   Emit("placed|"+(Fixed?"fixed":anchor.Kind));
+   if(Automatic)Emit("match|"+anchor.Phrase.X+","+anchor.Phrase.Y+","+anchor.Phrase.Width+","+anchor.Phrase.Height+"|"+Bounds.X+","+Bounds.Y+","+Bounds.Width+","+Bounds.Height+"|"+(Bounds.X+pointer)+"|"+anchor.Dpi);
+   if(positionOnly)Emit("geometry|"+origin.X+","+origin.Y+","+rendered.Width+","+rendered.Height+","+Work.Left+","+Work.Top+","+Work.Width+","+Work.Height);
    Emit(GetForegroundWindow()==before?"focus-ok":"focus-changed");
   }
   Emit("shown");
  }
  void receive(string line){
   var a=Array.ConvertAll(line.Split('|'),s=>Encoding.UTF8.GetString(Convert.FromBase64String(s)));
+  if(a[0]=="position"&&!dragging){SetPosition(a[1]);if(card!=null&&!Automatic)HideCard();}
   if(a[0]=="card")Card(a);
   if(a[0]=="clear")HideCard();
   if(a[0]=="status"){
@@ -374,11 +526,13 @@ class Coach : Form {
    global::Anchor.Check();Console.WriteLine("layout-ok "+global::Anchor.Get(true).Description());return;
   }
   Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+  bool position=args.Length==1&&args[0]=="--position";
   bool owner;bool capture=args.Length==1&&args[0]=="--preview";
   bool isolated=args.Length==1&&args[0]=="--isolated"&&!String.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINGTIP_DATA"));
-  using(var mutex=new Mutex(true,capture?"Local\\WingtipPreview":isolated?"Local\\WingtipCheck":"Local\\WingtipDesktop11",out owner)){
+  using(var mutex=new Mutex(true,position?"Local\\WingtipPosition":capture?"Local\\WingtipPreview":isolated?"Local\\WingtipCheck":"Local\\WingtipDesktop11",out owner)){
    if(!owner)return;
    using(var c=new Coach(capture)){
+    c.diagnostics=isolated;c.positionOnly=position;if(position)c.tray.Visible=false;
     IntPtr handle=c.Handle;
     var reader=new Thread(()=>{
      try{

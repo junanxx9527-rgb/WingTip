@@ -57,7 +57,7 @@ function home(){
  main.innerHTML=head('插件接入','选择常用的智能体，在原会话里获得协作建议。',btn('detect',state.host?'重新检测':'检测本机','link','ScanLine'))+
  `<div class="grid"><div><section class="card agents">${agents.map(([t,s],i)=>`<div class="agent">${brand(i)}<div><h2>${t}</h2><p>${esc(s)}</p></div>${i?tag('暂未开放'):btn(p||state.installed?'projects':'connect',p||state.installed?'管理插件':'接入插件','primary',p?'Settings2':'Plus')}</div>`).join('')}</section>
  <div class="info"><h3 class="row">${ic('ShieldCheck')} 由你决定分享什么</h3><p>${watching?(state.desktop.smart?.on?'已开启智能提醒。仅本项目新发文字和最终回复交给 Codex 模型。草稿仅在本机判断，可在桌面设置中关闭智能提醒。':'只在本机检查开启后的新消息。输入时提醒和智能提醒均可在桌面设置中单独开关。'):'默认只分析你主动提供的片段，不读取历史会话。个人记录需单独开启，随时可以暂停或撤销授权。'}</p>${p?.status==='ready'?btn('desktop','桌面提醒设置','link','Settings2',p.project):''}${state.projects.length&&!p&&!state.installed?btn('projects','管理保留的个人记录','link'):''}</div></div>
- <section class="card"><div class="art">${skyInk}<h2>${watching?'桌面指导':p?.status==='ready'?'开始求助':'第一次使用'}</h2></div><div class="steps">${(watching?[['照常和 Codex 对话','跟随新消息，可单独开启输入时提醒。'],['看看输入框附近','先读一句简短提示，点文字看建议和原因。'],['决定要不要采纳','复制后自行发送。也可以忽略或静音。']]:p?.status==='ready'?[['打开已验证的项目','在项目根目录的新会话中选择 wingtip:coach。'],['说清卡在哪一步','例如“请用 Wingtip 核对这份验收结果”。'],['决定下一步','查看依据、反例和建议，自行决定是否执行。']]:[['选择项目和权限','确认接入范围，决定是否保留判断记录。'],['验证 Codex 连接','发送空白测试事件，收到回执后启用。'],['回到原来的工作','在 Codex 里说“用 Wingtip 帮我看看”。']]).map(([t,s],i)=>`<div class="step"><b class="index">${i+1}</b><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div></section></div>
+ <section class="card"><div class="art">${skyInk}<h2>${watching?'桌面指导':p?.status==='ready'?'开始求助':'第一次使用'}</h2></div><div class="steps">${(watching?[['照常和 Codex 对话','跟随新消息，可单独开启输入时提醒。'],['看看输入框附近','直接看建议，移到贴图上就能复制。'],['决定要不要采纳','复制后自行发送。也可以忽略或静音。']]:p?.status==='ready'?[['打开已验证的项目','在项目根目录的新会话中选择 wingtip:coach。'],['说清卡在哪一步','例如“请用 Wingtip 核对这份验收结果”。'],['决定下一步','查看依据、反例和建议，自行决定是否执行。']]:[['选择项目和权限','确认接入范围，决定是否保留判断记录。'],['验证 Codex 连接','发送空白测试事件，收到回执后启用。'],['回到原来的工作','在 Codex 里说“用 Wingtip 帮我看看”。']]).map(([t,s],i)=>`<div class="step"><b class="index">${i+1}</b><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div></section></div>
  <section class="card book">${journal}<div><h2>先看看有哪些协作方法</h2><p>读一条方法的依据和反例，再决定是否用在自己的项目里。</p></div><div class="row right">${btn('trial','体验判断','','Sparkles')}${btn('library','浏览研究','link','BookOpen')}</div></section>`
 }
 function trial(m='M01'){
@@ -103,18 +103,27 @@ async function detect(){
 function draftReceipt(d){
  if(!d.live||d.project!==project)return '跟随已断开或已切换项目，请刷新状态。'
  if(!d.drafts||d.muted)return '输入时提醒已暂停。'
- return (d.draftState||'正在连接')+'。本次已收到 '+(d.draftChanges||0)+' 次输入变化，发送前弹出 '+(d.draftShown||0)+' 次。'+(d.placed?'上次显示位置在'+({phrase:'建议修改的短语旁',caret:'文字光标旁',editor:'输入框旁',window:'Codex 窗口内',screen:'桌面右下角'}[d.placed]||'桌面上')+'。':'')
+ return (d.draftState||'正在连接')+'。本次已收到 '+(d.draftChanges||0)+' 次输入变化，发送前弹出 '+(d.draftShown||0)+' 次。'+(d.placed?'上次显示位置在'+({fixed:'自定义位置',message:'已发送的原句旁',phrase:'建议修改的短语旁',caret:'文字光标旁',editor:'输入框旁',window:'Codex 窗口内',screen:'桌面右下角'}[d.placed]||'桌面上')+'。':'')
 }
 function smartReceipt(ai){
- return '今日已发起 '+ai.today+' / '+ai.dailyLimit+' 次。'+(ai.on?(ai.last||'等待监听器连接')+'。模型建议 '+(ai.guides||0)+' 次，静默 '+(ai.quiet||0)+' 次，过期或略过 '+(ai.stale||0)+' 次，异常 '+(ai.errors||0)+' 次。'+(ai.ms?'最近耗时 '+(ai.ms/1000).toFixed(1)+' 秒。':''):'关闭时只用本机规则。模型不可用或达到上限也会切回本机判断。')
+ const location=ai.placement==='unlocated'?'上次没能确认原句位置，已跳过贴图。':ai.placement==='message'?'上次贴图已显示在原句旁。':''
+ return location+'今日已发起 '+ai.today+' / '+ai.dailyLimit+' 次。'+(ai.on?(ai.last||'等待监听器连接')+'。模型建议 '+(ai.guides||0)+' 次，静默 '+(ai.quiet||0)+' 次，过期或略过 '+(ai.stale||0)+' 次，异常 '+(ai.errors||0)+' 次。'+(ai.ms?'最近耗时 '+(ai.ms/1000).toFixed(1)+' 秒。':''):'关闭时只用本机规则。模型不可用或达到上限也会切回本机判断。')
+}
+const positionText=d=>d.fixed?'普通贴图已固定。AI 贴图仍会自动找原句。':'AI 贴图自动指向问题原句。普通贴图优先靠近原句或输入框。'
+async function placementPanel(){
+ const d=await api('desktop',{action:'status'})
+ show('贴图位置','<div class="stack"><strong id="placement-state">'+positionText(d)+'</strong><p>开启智能提醒后，AI 在当前 Codex 对话中找到原句才会贴出建议。原句滚走或切换窗口时，贴图会收起。</p><p>以下试放和拖动只设置普通贴图的位置，所有项目共用。</p>'+
+ bottom(btn('autoPlace','恢复自动定位'),btn('place','显示可拖动贴图','primary','ScanLine'))+
+ '<small>试放贴图无需开启跟随，不会读取对话或调用模型。</small></div>')
 }
 let readingStatus=false
 setInterval(async()=>{
- const el=$('#draft-receipt'),ai=$('#smart-receipt')
- if(!dialog.open||(!el&&!ai)||document.hidden||readingStatus)return
+ const el=$('#draft-receipt'),ai=$('#smart-receipt'),place=$('#placement-state')
+ if(!dialog.open||(!el&&!ai&&!place)||document.hidden||readingStatus)return
  readingStatus=true
  try{
   const data=await api('desktop',{action:'status'})
+  if(place?.isConnected)place.textContent=positionText(data)
   if(el?.isConnected)el.textContent=draftReceipt(data)
   if(ai?.isConnected&&data.smart)ai.textContent=data.project===project?smartReceipt(data.smart):'跟随已切换，请刷新。'
  }catch{for(const item of [el,ai])if(item?.isConnected)item.textContent='没有收到桌面助手的回复，请重新打开 Wingtip。'}
@@ -131,7 +140,7 @@ async function desktopPanel(message=''){
  check('followConsent','同意仅跟随这个项目开启后的新消息，切换项目将停止原来的跟随。')+bottom(btn('desktopControl','开启桌面跟随','primary','','on'))
  show('Wingtip · 桌面提醒',tag(active?d.problem|| (d.muted?'静音中':'跟随中 · 试用版'):d.enabled&&d.project===project?'连接中断':'未跟随',active&&!d.problem)+part('项目',project)+intelligence+
  (d.project===project&&d.exception?part('迁移会话例外 · 尾号 '+d.exception,'另含一段旧目录会话，只跟随新发消息与最终回复。不会读取它的草稿。移除后不再接续。')+btn('desktopControl','移除迁移例外','danger','','removeException'):'')+
- (active?'<div class="info stack"><h3>提醒会跟着你写字的位置出现</h3><p>在 Codex 里优先贴近光标或输入框。点提示文字可以看具体说法。在管理器里看示例时，提示会出现在桌面右下角。</p>'+bottom(btn('desktopControl','显示示例','primary','','test'))+(message?'<p>'+esc(message)+'</p>':'')+'</div>':'')+
+ (active?'<div class="info stack"><h3>在原句旁直接看改法</h3><p>AI 自动找到对话里需要改的那句话，在旁边贴出建议。找不到唯一可见的原句就跳过。点正文看原因和核对方法，悬停可复制或关闭。</p>'+bottom(btn('placement','贴图位置'),btn('desktopControl','显示示例','primary','','test'))+(message?'<p>'+esc(message)+'</p>':'')+'</div>':'')+
  (active?(d.drafts?'<div class="stack"><h3>输入时提醒</h3><p id="draft-receipt">'+esc(draftReceipt(d))+'</p><p>在这个项目已打开的 Codex 对话里，单独输入 <strong>这个不行，再改改</strong>。停五秒看看光标附近，然后删掉就好，不用发送。</p><small>等 Codex 把草稿存到本机后才会判断。普通输入不用提醒，同类建议半小时内只出现一次。</small></div>':part('输入时提醒','未开启。开启后仅读取相同项目已匹配会话的本地草稿，停笔后判断，不保存原文。'))+
  (d.drafts?bottom(btn('desktopControl','仅跟随已发送内容','','','sentOnly')):check('draftConsent','允许读取当前项目的 Codex 本地草稿')+bottom(btn('desktopControl','开启输入时提醒','primary','','drafts'))):'')+
  (active?part('提醒之后发生了什么',d.observing?
@@ -275,13 +284,20 @@ async function click(a,id){
  case 'close':dialog.close();return
  case 'reload':return refresh()
  case 'field':project=id||project;return (await import('./field.js')).fieldPanel({api,show,btn,esc,state,project})
+ case 'placement':return placementPanel()
+ case 'place':await api('desktop',{action:'place'});return
+ case 'autoPlace':{
+  const result=await api('desktop',{action:'autoPlace'})
+  if($('#placement-state'))$('#placement-state').textContent=positionText(result)
+  return
+ }
  case 'desktop':project=id||project;return desktopPanel()
  case 'desktopControl':{
   if(id==='smartOn'&&!on('smartConsent'))throw Error('请先确认模型使用范围及额度。')
   if(id==='on'&&!on('followConsent'))throw Error('请先确认跟随范围。')
   if(id==='drafts'&&!on('draftConsent'))throw Error('请先确认读取草稿的范围。')
   await api('desktop',{action:id,project,consent:id==='smartOn'?on('smartConsent'):id==='observe'||(id==='drafts'?on('draftConsent'):on('followConsent'))})
-  await refresh();return desktopPanel(id==='test'?'已请求显示一条示例，查看屏幕右下角。':'')
+  await refresh();return desktopPanel(id==='test'?'已请求显示普通示例。AI 贴图会在真实对话中自动定位。':'')
  }
  case 'trial':return trial()
  case 'detect':if(await detect()){dialog.close();toast('已发现 '+state.host.build)}return

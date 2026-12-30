@@ -10,12 +10,12 @@ import {identity,library,research,releases} from './lib/research.mjs'
 import {detect,install,uninstall,hostCall,installed} from './lib/codex.mjs'
 
 import {recent} from './desktop/recent.mjs'
-import {scope,field,status as desktopStatus,setting,start} from './desktop/control.mjs'
+import {scope,field,status as desktopStatus,setting,start,previewPosition,resetPosition} from './desktop/control.mjs'
 let lastUse=Date.now()
 const tray=process.argv.includes('--tray')
 if(tray)setInterval(()=>{if(!busy&&Date.now()-lastUse>3600000)server.close(()=>process.exit(0))},60000).unref()
 const secret=randomBytes(32).toString('hex')
-const files={'/check.js':'check.js',...Object.fromEntries(['knowledge','decision','intent','diagnose','signals','guidance'].map(s=>['/'+s+'.mjs','../plugins/wingtip/'+s+'.mjs'])),'/opportunities.mjs':'../plugins/wingtip/opportunities.mjs','/studio.js':'studio.js','/studio.css':'studio.css','/routes.mjs':'../plugins/wingtip/routes.mjs','/learning.mjs':'../plugins/wingtip/learning.mjs','/':'index.html','/app.js':'app.js','/art.js':'art.js','/style.css':'style.css'}
+const files={'/wording.mjs':'../desktop/wording.mjs','/targets.mjs':'../desktop/targets.mjs','/sticker.js':'sticker.js','/check.js':'check.js',...Object.fromEntries(['knowledge','decision','intent','diagnose','signals','guidance'].map(s=>['/'+s+'.mjs','../plugins/wingtip/'+s+'.mjs'])),'/opportunities.mjs':'../plugins/wingtip/opportunities.mjs','/studio.js':'studio.js','/studio.css':'studio.css','/routes.mjs':'../plugins/wingtip/routes.mjs','/learning.mjs':'../plugins/wingtip/learning.mjs','/':'index.html','/app.js':'app.js','/art.js':'art.js','/style.css':'style.css'}
 for(const asset of ['lift.html','lift.css','lift.js','lift-data.js','field.js','field-summary.js'])files['/'+asset]=asset
 let host,busy=false,origin
 const revocations=()=>releases().filter(x=>x.revoked).map(x=>x.version)
@@ -41,6 +41,8 @@ async function api(token,a){
  if(a.op==='studio')return manage('studio',a)
  if(a.op==='desktop'){
   if(a.action==='status')return desktopStatus()
+  if(a.action==='place')return previewPosition()
+  if(a.action==='autoPlace'){resetPosition();return desktopStatus()}
   if(a.action==='on'){
    if(!a.consent)throw Error('请确认项目范围。')
    setting('on',a.project)

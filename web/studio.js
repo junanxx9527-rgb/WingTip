@@ -1,3 +1,5 @@
+import {attachSticker} from './sticker.js'
+let removeSticker
 import {inspect,checkEdit,collection,sourceLinks,tryExample} from './check.js'
 import {knowledge,extraMethods} from './knowledge.mjs'
 import {boundaries} from './decision.mjs'
@@ -144,25 +146,28 @@ setInterval(async()=>{
  finally{checking=false}
 },3000)
 function bar(){
- return '<div class="studioBar row">'+(mode==='start'?'<span class="kicker">'+icon('Sparkles')+' Wingtip  /  个人指导</span>':b('back','返回任务','link','ArrowLeft'))+
- '<div class="row right">'+(mode!=='start'?'':('<select aria-label="学习记录所属项目" id="s-project"><option value="">不关联项目</option>'+ctx.state.projects.filter(x=>x.status==='ready').map(x=>'<option title="'+e(x.project)+'" value="'+e(x.project)+'" '+(x.project===project?'selected':'')+'>'+e(x.project.split(/[\\/]/).pop())+' · '+e(x.project)+'</option>').join('')+'</select>'))+
+ return '<div class="studioBar row">'+(mode==='start'?'<span class="kicker">'+icon('Settings2')+' 工作区</span>':b('back','返回任务','link','ArrowLeft'))+
+ '<div class="row right">'+(mode!=='start'?'':('<select aria-label="学习记录所属项目" id="s-project"><option value="">不关联项目</option>'+ctx.state.projects.filter(x=>x.status==='ready').map(x=>'<option title="'+e(x.project)+'" value="'+e(x.project)+'" '+(x.project===project?'selected':'')+'>'+e(x.project.split(/[\\/]/).pop())+'</option>').join('')+'</select>'))+
  (mode==='start'&&project?'<button type="button" data-action="field" data-id="'+e(project)+'">日常实测</button><button id="s-live" type="button" data-action="desktop" data-id="'+e(project)+'">'+e(liveLabel(ctx.state.desktop))+'</button>':'')+
+ (mode==='start'?'<button type="button" data-action="placement">'+icon('ScanLine')+'贴图位置</button>':'')+
  b('library','交互知识库','','BookOpen')+b('history',data.on?'本机记录':'本页记录','', 'Clock3')+'</div></div>'
 }
 function start(){
  const due=openRoutes().find(r=>status(r.id).ready.length),recent=[...logs()].reverse().find(x=>route(x.topic)&&!data.disabled.includes(x.topic))
  const next=recent&&openRoutes().find(x=>x.id===route(recent.topic).next&&!status(x.id).trained&&status(x.id).level!=='compact')
  const focus=due||recent&&status(recent.topic).level==='explain'&&route(recent.topic)||next
- return '<div class="studioGrid"><section class="card prompt">'+section('','今天想把哪件事做得更好？','贴上准备发给 Codex 的话，检查有没有遗漏或风险。复盘时可以用“我 · ”和“Codex · ”分行标出双方。')+
- '<textarea aria-label="任务或对话" maxlength="6000" id="s-task" placeholder="例如，我把几十份访谈里的原话和时间点逐条贴进报告，能不能更快一点？">'+e(task)+'</textarea>'+
- '<div class="row">'+b('check','检查这句话','primary','ShieldCheck')+b('analyse','看看怎么做','','ArrowRight')+b('discover','找进阶做法','','Sparkles')+b('review','复盘这段对话')+b('clear','清空','link')+'</div>'+
- (project?'<div class="row">'+b('recent','选取本项目的近期对话','link','Clock3')+'<span class="hint">选中后才读取，最多 8 条</span></div>':'')+
- '<small>'+icon('ShieldCheck')+' 文字只在当前页面分析。'+(data.on?'练习与主动提交的复盘保存在本机。':'本页练习刷新后清空。日常实测单独管理。')+'</small>'+
- '<div class="try row"><span>试一个情境</span>'+examples.map(([title],i)=>b('ex'+i,title,'link')).join('')+'</div></section>'+
- '<aside class="card focus stack"><div class="orbit" aria-hidden="true"><svg viewBox="0 0 320 102"><path d="M-4 92 Q135 -30 310 65 M15 90 Q152 4 340 68" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="5 5"/><path d="M75 75 251 13 190 88 158 61 226 26 137 56Z" fill="currentColor"/><path d="M158 61 157 91 177 77Z" fill="var(--green)"/></svg></div>'+
+ return '<section class="writingDesk">'+section('','今天想把哪件事做得更好？','写下准备发给 Codex 的话。停笔片刻，建议会出现在原句旁。')+
+ '<div class="composer"><div class="writing"><div aria-hidden="true" class="mirror"></div>'+
+ '<textarea rows="3" aria-label="任务或对话" maxlength="6000" id="s-task" placeholder="写一句请求，或用「我 · 」和「Codex · 」分行贴入对话…">'+e(task)+'</textarea>'+
+ '<aside class="sticker" hidden><div role="status" aria-live="polite"><strong></strong><q><span></span></q></div>'+
+ '<button type="button" class="dismiss" aria-label="收起贴图" title="收起贴图">'+icon('X')+'</button><button type="button" class="copyLine" aria-label="复制这句话" title="复制这句话">'+icon('Copy')+'</button></aside></div>'+
+ '<div class="row writingTools">'+(project?b('recent','选取本项目的近期对话','link','Clock3'):'')+b('clear','清空','link')+'<div class="row right">'+b('analyse','看看怎么做','link')+b('discover','找进阶做法','link')+b('review','复盘这段对话','link')+b('check','检查这句话','primary','ArrowRight')+'</div></div></div>'+
+ '<div class="try row"><span>试一试</span>'+b('sample','原件覆盖','link')+examples.map(([title],i)=>b('ex'+i,title,'link')).join('')+'</div>'+
+ '<small>'+icon('ShieldCheck')+' 仅在本页分析，不会代发。'+(project?'近期对话选中后才读取，最多 8 条。':'')+(data.on?'练习与复盘保存在本机。':'练习在刷新后清空。')+'</small></section>'+
+ '<aside class="practiceLine"><div class="orbit" aria-hidden="true"><svg viewBox="0 0 170 86"><path d="M0 78 Q24 59 45 62 C89 64 68 34 54 47 C42 60 83 84 104 38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 4"/><path d="M70 28 146 8 121 59 106 39 135 16 98 35Z" fill="currentColor"/><path d="M106 39 104 56 113 49Z" fill="var(--green)"/></svg></div>'+
  (focus?section(due?'有新情境可以复查':focus===next?'相邻方法 · 可以接着探索':'上次遇到分歧',due?'试一次独立判断':focus.title,due?'题目提交后再展示依据，不提前给提示。':focus===next?'从「'+route(recent.topic).area+'」延伸的做法。没有记录的部分仍然未知。':'看看上次的做法在哪种条件下需要调整。')+b(due?'due'+focus.id:'pick'+focus.id,due?'开始复查':'看看方法','','ArrowRight'):
- section('小练习  /  约 30 秒','先自己选一次','换个真实情境，在看答案前做决定。答完会解释为什么，也可以直接看示范。')+b('random','来一道新题','','ArrowRight'))+
- '</aside></div><div class="row shelf"><h2>从工作中发现新方法</h2><span class="hint">按主题选择，也可以直接看示范</span></div>'+
+ section('','先自己选一次','用 30 秒做一道情境题，答完再看判断依据。')+b('random','来一道新题','','ArrowRight'))+
+ '</aside><div class="row shelf"><h2>从工作中发现新方法</h2></div>'+
  '<div class="catalog">'+openRoutes().map((r,i)=>'<button data-do="pick'+r.id+'"><span class="kicker">'+icon(['ScanLine','BookOpen','BookMarked','RefreshCw','ShieldCheck','Search','PencilLine','BookOpenText','Settings2','NotebookPen','Sparkles','Plug'][i])+' '+r.area+'</span><strong>'+r.title+'</strong>'+icon('ChevronRight')+'</button>').join('')+'</div>'
 }
 function taskLine(){
@@ -298,7 +303,9 @@ function history(){
 function paint(top=false){
  if(!ctx.main.classList.contains('studio'))return
  const fn={start,library,check,choice,advice,exercise,history,work,unclassified,notice,opportunities}[mode]
+ removeSticker?.()
  ctx.main.innerHTML=bar()+fn(route(topic))
+ if(mode==='start')removeSticker=attachSticker($('#s-task'),{...ui(),toast:ctx.toast})
  calculate()
  if(top){window.scrollTo(0,0);$('main h1')?.focus({preventScroll:true})}
 }
@@ -311,6 +318,13 @@ function ask(id,item){
 }
 async function run(k){
  const val=id=>$('#'+id).value.trim()
+ if(k==='sample'){
+  const area=$('#s-task')
+  if(area.value.trim()){ctx.toast('请先保留或清空当前文字，再试示例。');return}
+  area.value='这批讲义请直接覆盖全部原件。'
+  area.dispatchEvent(new Event('input',{bubbles:true}));area.focus()
+  return
+ }
  if(k==='library'||k.startsWith('filter')){
   filter=k==='library'?0:Number(k.slice(6));mode='library';return paint(true)
  }
